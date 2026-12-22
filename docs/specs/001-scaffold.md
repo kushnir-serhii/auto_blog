@@ -1,6 +1,6 @@
 # 001 — Scaffold: Next.js + Supabase + Trigger.dev
 
-**Status:** in-progress · **Depends on:** — · **Route(s):** `/`, `/design`
+**Status:** done · **Depends on:** — · **Route(s):** `/`, `/design`
 
 ## Goal
 The owner (and every later spec) gets an empty app that builds, lints, tests and runs locally with **no keys**, and already has the seams the pipeline needs: dashboard shell and tokens, Supabase clients, a Trigger.dev task setup, one client pattern with fixture mode + usage logging, and the UI check. Specs 002–006 (MVP core) only add features on top.
@@ -50,12 +50,12 @@ None. `supabase/` initialized (config + empty migrations). Env vars listed in `.
   - [x] no network call in tests (Anthropic SDK never reached without a key)
   - [x] typecheck covers `src/trigger/**`; `trigger dev` / `deploy` not run
 
-### [ ] 5. Playwright UI check
+### [x] 5. Playwright UI check
 - **Build:** `playwright.config.ts` + `e2e/ui-check.spec.ts`: starts `next dev` on port 3199, `SPEC` / `ROUTES` env, 375 / 1280 viewports, light + dark, Chromium only; fails on console / page errors, non-localhost requests and horizontal scroll; screenshots to `e2e/screenshots/<spec>/`.
 - **Files:** `playwright.config.ts`, `e2e/ui-check.spec.ts`, `package.json`
 - **Model:** haiku
 - **Accept:**
-  - [ ] `SPEC=001 ROUTES=root,design,topics pnpm ui-check` passes and writes screenshots
+  - [x] `SPEC=001 ROUTES=root,design,topics pnpm ui-check` passes and writes screenshots
 
 ## External needs
 - None for local work. Accounts come with later specs (see [setup.md](../setup.md)).
@@ -80,6 +80,8 @@ None. `supabase/` initialized (config + empty migrations). Env vars listed in `.
 | Date | Slice | Result | Notes / files |
 | --- | --- | --- | --- |
 | 2026-12-22 | 1 | done | next 16.5.3, react 19.3.1, typescript 5.9.3, tailwindcss 4.3.5, eslint 10.17.0, vitest 5.1.2, zod 4.6.7, pnpm 10.28.2. `vitest.config.mts` (ESM; Vite resolves `@/` from tsconfig, no plugin). `cacheComponents` + `partialPrefetching` kept from the template. No `next/font/google` yet (fonts in slice 2). `AGENTS.md` from `next dev` committed. Files: `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.json`, `eslint.config.mjs`, `next.config.ts`, `vitest.config.mts`, `src/app/*`, `src/lib/env.ts` (+ test), `.env.example`, `.gitignore` |
-| 2026-12-22 | 2 | done; 375px pending UI check (step 8) | Geist Sans/Mono (`geist` 1.10.0, local font files, no build network). Accent calm teal (oklch hue 195). shadcn 4.24.1 (`radix` base, `nova` preset), `cn` 0.5.2 (shadcn-ui/cn, replaces clsx + tailwind-merge), radix-ui 1.9.1, cva 0.7.1, lucide-react 1.95.0, tw-animate-css 1.5.0. shadcn button/input sizes raised to 44px. Sidebar on desktop, bottom bar on mobile; `/` → `/topics`; theme via head script + `auto-blog-theme` localStorage. AA ratios all ≥ 4.5 text / ≥ 3 UI (lowest: input border 3.47 dark). Fix: `tsconfig` excludes `.next/dev/types/validator.ts` (Next writes unused imports that break `noUnusedLocals`; `next dev` re-adds the include). Files: `components.json`, `globals.css`, `layout.tsx`, `(dashboard)/**`, `design/page.tsx`, `components/layout/*`, `components/ui/*`, `components/empty-state.tsx`, `lib/theme.ts`, `lib/utils.ts`, `tsconfig.json` |
+| 2026-12-22 | 2 | done | Geist Sans/Mono (`geist` 1.10.0, local font files, no build network). Accent calm teal (oklch hue 195). shadcn 4.24.1 (`radix` base, `nova` preset), `cn` 0.5.2 (shadcn-ui/cn, replaces clsx + tailwind-merge), radix-ui 1.9.1, cva 0.7.1, lucide-react 1.95.0, tw-animate-css 1.5.0. shadcn button/input sizes raised to 44px. Sidebar on desktop, bottom bar on mobile; `/` → `/topics`; theme via head script + `auto-blog-theme` localStorage. AA ratios all ≥ 4.5 text / ≥ 3 UI (lowest: input border 3.47 dark). Fix: `tsconfig` excludes `.next/dev/types/validator.ts` (Next writes unused imports that break `noUnusedLocals`; `next dev` re-adds the include). Files: `components.json`, `globals.css`, `layout.tsx`, `(dashboard)/**`, `design/page.tsx`, `components/layout/*`, `components/ui/*`, `components/empty-state.tsx`, `lib/theme.ts`, `lib/utils.ts`, `tsconfig.json` |
 | 2026-12-22 | 3 | done | @supabase/supabase-js 2.121.0, @supabase/ssr 0.12.7, server-only 0.0.1, supabase CLI 2.98.2 (dev; `onlyBuiltDependencies: supabase` in `pnpm-workspace.yaml` for its binary download). Async factories return null with empty env; server client checks env before `cookies()` so routes stay static. `src/proxy.ts` (matcher: dashboard routes) → `update-session.ts`. Types generated from the local empty schema (ports moved to 553xx for one run because doc-spread held the defaults). Leak test: `'server-only' cannot be imported from a Client Component module`. curl: `/` 307 → `/topics` 200; all routes static. Files: `src/lib/supabase/*`, `src/proxy.ts`, `supabase/*`, `package.json`, `pnpm-workspace.yaml`, `.gitignore`, `eslint.config.mjs` |
 | 2026-12-22 | 4 | done | @trigger.dev/sdk 4.9.10, @anthropic-ai/sdk 1.24.0; CLI via `pnpm dlx trigger.dev@4.9.10` (scripts `trigger:dev` / `trigger:deploy`, never run). `trigger.config.ts` (dirs `src/trigger`, 3 retries, maxDuration 300). `callLlm` (lazy SDK, 60 s timeout, JSON-schema output + zod, `LlmOutputError`), fixture registry, `runLlmWithUsage` (one usage event per call), `prices.ts` / `cost.ts` / `record-usage.ts` (in-memory sink, `setUsageSink` for 002), task `example-ping-llm`. 31 tests; SDK mocked, never constructed without a key. `.gitignore` + `.trigger/`. Files: `trigger.config.ts`, `src/trigger/**`, `src/lib/llm/**`, `src/lib/usage/**`, `package.json`, `.gitignore` |
+| 2026-12-22 | 5 | done | @playwright/test 1.66.1 (Chromium only). `playwright.config.ts` (next dev :3199), `e2e/ui-check.spec.ts` (375/1280 × light/dark; fails on console/page errors, non-localhost requests, horizontal scroll, wrong theme). `ui-check` script; `.gitignore` + ESLint ignores for reports. |
+| 2026-12-22 | UI check | 24/24 passed | root, design, topics, drafts, brands, usage × mobile/desktop × light/dark; screenshots reviewed. Fix: Next dev indicator covered the bottom nav and sidebar footer → `devIndicators: false`; `/` → `/topics` moved from a page `redirect()` to `next.config` `redirects` (no `NEXT_REDIRECT` noise in the dev log). Closes slice 2's 375px criterion. Spec done. |

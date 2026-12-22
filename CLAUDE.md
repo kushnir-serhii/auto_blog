@@ -8,8 +8,15 @@ AI research-to-content system: scheduled topic discovery → Telegram alerts →
 
 All knowledge about this project lives in this repo. Read `docs/` before coding.
 
-## Status
-Planning stage: only docs exist, no app code, package manager, build, lint or test commands yet. When scaffolding, follow the stack in `docs/02-architecture.md` (Next.js App Router + TS on Vercel, Supabase, Trigger.dev, Claude API, fal.ai, Telegram Bot API, Octokit) and add the real commands to this file.
+## Commands
+```sh
+pnpm dev                      # next dev
+pnpm typecheck && pnpm lint && pnpm test && pnpm build   # run before every commit
+pnpm vitest run src/lib/env.test.ts        # one test file (-t "<name>" for one test)
+SPEC=001 ROUTES=root,topics pnpm ui-check  # Playwright: 375/1280 × light/dark, screenshots → e2e/screenshots/<spec>/
+pnpm db:start | db:stop | db:types         # local Supabase in Docker (see docs/setup.md)
+```
+`pnpm trigger:dev` / `trigger:deploy` and anything with real keys are for the owner only. Work runs through `/run-implement` (see `docs/process.md`): one spec per branch `spec/<NNN>-<slug>`, created from the previous spec's branch.
 
 ## Docs map
 - `docs/product.md` — what we build, core vs optional modules
