@@ -1,0 +1,36 @@
+# Architecture
+
+## Stack
+| Layer | Choice |
+|---|---|
+| Dashboard + API | Next.js (App Router, TS) on Vercel |
+| DB / Auth / Storage | Supabase (Postgres + RLS, pgvector, Storage with public URLs for IG media) |
+| Jobs / schedules | Trigger.dev (free tier: $5/mo usage, schedules, retries, logs). Fallback: GitHub Actions cron |
+| LLM | Claude API — Haiku 5.5 (scout, scoring, captions), Sonnet 5.5 (research, articles); structured JSON outputs; web search + web fetch tools |
+| Images | fal.ai — Flux schnell (drafts), Flux 2 pro (final) |
+| Video | Remotion (templates, render in job/Actions) + optional Veo 3.1 Lite / Kling via fal.ai |
+| Notifications | Telegram Bot API (sendMessage + inline_keyboard, webhook → Next.js route) |
+| Publish: blog | Octokit commit `.md` + images to `calmisu_landing` (Astro content collection) → existing Pages workflow builds |
+| Publish: Instagram | Instagram Graph API (professional account): create container → publish. Limit 50 posts / 24h |
+| Payments (later) | Stripe Checkout → coin top-ups |
+
+## Scout pipeline
+```
+schedule/manual → fetch sources (parallel, no LLM) → normalize → embed + dedupe
+→ Haiku score/summarize → save topics → Telegram alert → wait for button
+```
+
+## Module pipeline (on button / dashboard action)
+```
+topic → [deep_research] → writer (blog | ig) → [image_gen] → [video_gen]
+→ approval queue → approve → publisher (GitHub commit | IG Graph API)
+```
+Each step is a Trigger.dev task: idempotent, retried, writes `usage_events`.
+
+## Telegram
+- One bot; user links chat via `/start <link_token>` → stored in `telegram_links`.
+- Callback data: `<action>:<topic_id>`; verify webhook secret header.
+
+## Repos
+- This repo: app (dashboard, API, jobs).
+- `calmisu_landing` (Astro, GitHub Pages): target for blog commits.

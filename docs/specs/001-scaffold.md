@@ -1,0 +1,74 @@
+# 001 — Scaffold: Next.js + Supabase + Trigger.dev
+
+**Status:** ready · **Depends on:** — · **Route(s):** `/`, `/design`
+
+## Goal
+The owner (and every later spec) gets an empty app that builds, lints, tests and runs locally with **no keys**, and already has the seams the pipeline needs: dashboard shell and tokens, Supabase clients, a Trigger.dev task setup, one client pattern with fixture mode + usage logging, and the UI check. Specs 002–006 (MVP core) only add features on top.
+
+## Scope
+- In: Next.js app at the repo root (pnpm, TS strict, ESLint, Vitest), Tailwind 4 + shadcn/ui + tokens + a dashboard shell placeholder, Supabase clients + `supabase/` folder, Trigger.dev v4 config + one example task, the service-client pattern (`src/lib/llm/` with fixture mode, `src/lib/usage/` interface), Playwright UI check, `.env.example`, `src/lib/env.ts`.
+- Out: schema and auth (002), real scout logic (004), Telegram (005), any remote account, deploy or `trigger dev`.
+
+## Data
+None. `supabase/` initialized (config + empty migrations). Env vars listed in `.env.example`, all optional for local work.
+
+## Slices
+
+### [ ] 1. Next.js app + tooling
+- **Build:** `create-next-app` in a temp folder, then move into the root (keep `CLAUDE.md`, `README.md`, `docs/`, `.claude/`; merge `.gitignore`). App Router, TS, Tailwind, ESLint, `src/`, `@/` alias, pnpm. Latest stable Next / React / Tailwind 4 pinned at install; exact versions in the Log. Pin `packageManager`. Strict TS (+ `noUnusedLocals`, `noUnusedParameters`, `noUncheckedIndexedAccess`). Scripts `dev`, `build`, `typecheck`, `lint`, `test` (Vitest, one sample test). `src/lib/env.ts`: zod-parsed, lazy getters per group (`supabase`, `anthropic`, `trigger`, `telegram`), each returns `null` when unset. `.gitignore` covers `.env*` (not `.env.example`), `.claude/settings.local.json`, `e2e/screenshots/`.
+- **Files:** `package.json`, `tsconfig.json`, `eslint.config.mjs`, `next.config.ts`, `vitest.config.ts`, `src/app/**`, `src/lib/env.ts`, `.env.example`, `.gitignore`
+- **Agent:** backend
+- **Accept:**
+  - [ ] `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` green with no `.env.local`
+  - [ ] `CLAUDE.md`, `README.md`, `docs/`, `.claude/` untouched
+  - [ ] `env.ts` has a test: missing vars → `null`, invalid vars → clear error
+
+### [ ] 2. Tokens, shadcn, dashboard shell
+- **Build:** `shadcn init`; tokens in `src/app/globals.css` (neutral palette + one accent, radius, fonts via `next/font`, tabular numbers); `cn()`; button, input, label, card, badge added. Light + dark (system preference + toggle, no flash). Dashboard shell: sidebar on desktop / bottom bar or sheet on mobile, nav placeholders `Topics`, `Drafts`, `Brands`, `Usage` (empty-state pages). `/design` page with tokens and primitives (noindex).
+- **Files:** `src/app/globals.css`, `src/components/ui/*`, `src/components/layout/*`, `src/lib/utils.ts`, `src/app/(dashboard)/**`, `src/app/design/page.tsx`
+- **Agent:** designer
+- **Accept:**
+  - [ ] no raw colors outside `globals.css`
+  - [ ] shell and `/design` render at 375px and 1280px without horizontal scroll; touch targets ≥ 44px
+  - [ ] light and dark meet WCAG AA; theme toggle has no flash
+
+### [ ] 3. Supabase clients
+- **Build:** `@supabase/ssr` clients `server.ts`, `client.ts`, `admin.ts` (`server-only`); session refresh in `src/proxy.ts` for dashboard routes; `supabase` CLI as devDependency; `supabase init`; `db:types` script generating `database.types.ts` from the local Supabase (Docker Desktop, data on disk D: `D:\Docker\DockerDesktopWSL`); generate once now from the empty schema. With empty env everything imports fine and pages render.
+- **Files:** `src/lib/supabase/*`, `src/proxy.ts`, `supabase/config.toml`, `package.json`
+- **Agent:** backend
+- **Accept:**
+  - [ ] importing `admin.ts` from a client component fails the build
+  - [ ] build green and `/` renders with empty env
+  - [ ] no command run against a remote Supabase
+
+### [ ] 4. Trigger.dev + client pattern with usage logging
+- **Build:** `@trigger.dev/sdk` v4, `trigger.config.ts` (dirs `src/trigger`), scripts `trigger:dev` / `trigger:deploy` (for the user only, never run by agents). `src/lib/llm/`: `models.ts` (Haiku / Sonnet ids), `client.ts` wrapping `@anthropic-ai/sdk` with timeout and **fixture mode** (no key → canned JSON from `fixtures/`), returning output + token usage. `src/lib/usage/`: `prices.ts` (from [coins-and-costs.md](../coins-and-costs.md)), `cost.ts` (usage → `cost_usd`), `record-usage.ts` interface with an in-memory sink until 002 adds the table. Example task `src/trigger/example/ping-llm.ts` that calls the LLM client and records usage.
+- **Files:** `trigger.config.ts`, `src/trigger/**`, `src/lib/llm/**`, `src/lib/usage/**`, `package.json`
+- **Agent:** backend
+- **Accept:**
+  - [ ] `pnpm test` covers: fixture mode returns valid output with no key; cost math for Haiku and Sonnet matches the price table
+  - [ ] no network call in tests (Anthropic SDK never reached without a key)
+  - [ ] typecheck covers `src/trigger/**`; `trigger dev` / `deploy` not run
+
+### [ ] 5. Playwright UI check
+- **Build:** `playwright.config.ts` + `e2e/ui-check.spec.ts`: starts `next dev` on port 3199, `SPEC` / `ROUTES` env, 375 / 1280 viewports, light + dark, Chromium only; fails on console / page errors, non-localhost requests and horizontal scroll; screenshots to `e2e/screenshots/<spec>/`.
+- **Files:** `playwright.config.ts`, `e2e/ui-check.spec.ts`, `package.json`
+- **Model:** haiku
+- **Accept:**
+  - [ ] `SPEC=001 ROUTES=root,design,topics pnpm ui-check` passes and writes screenshots
+
+## External needs
+- None for local work. Accounts come with later specs (see [setup.md](../setup.md)).
+
+## Open questions
+- **Decided 2026-12-22:** dashboard UI is English; content languages stay per brand.
+- **Decided 2026-12-22:** session refresh in `src/proxy.ts` (Next 16).
+- **Decided 2026-12-22:** no in-memory demo driver; local Supabase (Docker) only. Docker data stays on disk D.
+- **Decided 2026-12-22:** Vitest for unit tests; latest stable versions pinned at install.
+- **Decided 2026-12-22:** light + dark themes; nav placeholders Topics, Drafts, Brands, Usage.
+- **Decided 2026-12-22:** price table copies `docs/coins-and-costs.md`.
+- **Decided 2026-12-22:** agents rewritten for auto_blog; real-estate references removed from the repo. First commit (docs + `.claude/` without `settings.local.json`) goes on `spec/001-scaffold`; `main` stays empty until the user merges.
+
+## Log
+| Date | Slice | Result | Notes / files |
+| --- | --- | --- | --- |

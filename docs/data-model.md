@@ -1,0 +1,104 @@
+# Data model (draft)
+
+```sql
+create type app_role as enum ('super_admin', 'admin', 'user');
+create type module_key as enum ('deep_research','blog_writer','ig_post','image_gen','video_gen','threads_post');
+create type draft_status as enum ('generating','pending_review','approved','rejected','published','failed');
+create type ledger_kind as enum ('topup','hold','charge','refund','release','grant');
+
+create table profiles (
+  id uuid primary key references auth.users,
+  role app_role not null default 'user',
+  display_name text,
+  created_at timestamptz default now()
+);
+
+create table brands (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references profiles,
+  name text not null,
+  niche_prompt text not null,          -- what topics fit this brand
+  voice_prompt text,                   -- tone, style
+  languages text[] default '{en}',
+  created_at timestamptz default now()
+);
+
+create table brand_modules (
+  brand_id uuid references brands on delete cascade,
+  module module_key,
+  enabled boolean not null default false,
+  config jsonb default '{}',           -- e.g. repo path, IG account id, image model
+  primary key (brand_id, module)
+);
+
+create table scout_schedules (
+  id uuid primary key default gen_random_uuid(),
+  brand_id uuid references brands on delete cascade,
+  cron text not null,                  -- e.g. '0 7 * * *'
+  sources jsonb not null,              -- rss urls, subreddits, search queries
+  active boolean default true
+);
+
+create table topics (
+  id uuid primary key default gen_random_uuid(),
+  brand_id uuid references brands on delete cascade,
+  title text not null,
+  angle text,
+  sources jsonb,
+  score numeric,
+  embedding vector(1024),
+  status text default 'new',           -- new | saved | skipped | used
+  created_at timestamptz default now()
+);
+
+create table drafts (
+  id uuid primary key default gen_random_uuid(),
+  topic_id uuid references topics,
+  brand_id uuid references brands,
+  channel text not null,               -- blog | instagram
+  content jsonb not null,              -- markdown/frontmatter or caption/slides
+  media jsonb default '[]',            -- storage paths
+  status draft_status default 'generating',
+  published_ref text,                  -- commit sha or IG media id
+  created_at timestamptz default now()
+);
+
+create table jobs (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid references profiles,
+  kind text not null,                  -- scout | research | write | image | video | publish
+  ref_id uuid,
+  status text default 'queued',
+  est_coins int, error text,
+  created_at timestamptz default now()
+);
+
+create table usage_events (            -- real provider cost, always logged
+  id bigserial primary key,
+  job_id uuid references jobs,
+  provider text, model text,
+  units jsonb,                         -- tokens, searches, images, seconds
+  cost_usd numeric(10,5) not null,
+  created_at timestamptz default now()
+);
+
+create table coin_ledger (             -- append-only
+  id bigserial primary key,
+  owner_id uuid references profiles,
+  kind ledger_kind not null,
+  coins int not null,                  -- +topup/grant/refund/release, -hold/charge
+  job_id uuid references jobs,
+  note text,
+  created_at timestamptz default now()
+);
+create view coin_balances as
+  select owner_id, sum(coins) as balance from coin_ledger group by owner_id;
+
+create table telegram_links (
+  owner_id uuid primary key references profiles,
+  chat_id bigint not null,
+  linked_at timestamptz default now()
+);
+```
+
+RLS: users see only rows where `owner_id = auth.uid()` (via brand); `admin`/`super_admin` see all.
