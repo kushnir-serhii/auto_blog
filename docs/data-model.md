@@ -33,9 +33,9 @@ create table brand_modules (
 
 create table scout_schedules (
   id uuid primary key default gen_random_uuid(),
-  brand_id uuid references brands on delete cascade,
-  cron text not null,                  -- e.g. '0 7 * * *'
-  sources jsonb not null,              -- rss urls, subreddits, search queries
+  brand_id uuid unique references brands on delete cascade,  -- one schedule per brand (003)
+  cron text not null,                  -- UTC preset, e.g. '0 7 * * *'; not blank; manual = active false
+  sources jsonb not null,              -- { rss: [], subreddits: [], queries: [] } (src/features/brands/schemas.ts)
   active boolean default true
 );
 

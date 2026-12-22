@@ -31,4 +31,11 @@ Everything the owner connects by hand: accounts, keys, migrations. Agents add a 
 4. Locally the same is `pnpm db:owner <email>` (also seeds the two brands).
 
 ## Migrations to apply
-None yet.
+Apply in this order to the Supabase project (SQL editor, or `supabase db push` by the owner). Locally `pnpm exec supabase db reset` applies them all.
+
+| Migration | Spec | What it does |
+| --- | --- | --- |
+| `20261222120000_core_schema.sql` | 002 | profiles, brands, modules, schedules, topics, drafts, Telegram links; RLS |
+| `20261222130000_jobs_usage_ledger.sql` | 002 | jobs, usage events, append-only coin ledger and coin functions |
+| `20261222140000_scout_schedule_per_brand.sql` | 003 | one scout schedule per brand, cron not blank |
+| `20261222140100_create_brand_function.sql` | 003 | `create_brand()`: brand + all modules off + inactive schedule in one transaction |

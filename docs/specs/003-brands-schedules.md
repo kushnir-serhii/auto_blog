@@ -1,6 +1,6 @@
 # 003 — Brands + scout schedules
 
-**Status:** ready · **Depends on:** 002 · **Route(s):** `/brands`, `/brands/new`, `/brands/[id]`
+**Status:** in-progress · **Depends on:** 002 · **Route(s):** `/brands`, `/brands/new`, `/brands/[id]`
 
 ## Goal
 The owner can set up what the scout looks for, per brand, from the dashboard (on a phone too): the brand's niche and voice prompts, its languages, which optional modules are on, and one scout schedule with its sources (RSS feeds, subreddits, search queries). When it's done, spec 004 (Topic Scout) has real brands and schedules to read, and Calmisu and Freelancer Instagram have real prompts instead of placeholders. No scout runs here and no paid calls are made.
@@ -17,14 +17,14 @@ The owner can set up what the scout looks for, per brand, from the dashboard (on
 
 ## Slices
 
-### [ ] 1. Schedule constraint + data layer
+### [x] 1. Schedule constraint + data layer
 - **Build:** migration above; regenerate types. `src/features/brands/schemas.ts` (brand form, sources, cadence presets ↔ cron). `src/lib/db/brands.ts`: `listBrands()` (with enabled module count and schedule summary), `getBrand(id)` (with modules and schedule), `createBrand` (adds all modules off + an inactive schedule in one go), `updateBrand`, `deleteBrand`, `setModuleEnabled`, `saveSchedule`; results as `ok | not_configured | not_found | error` unions; cookie-bound client so RLS applies, filtered by `owner_id`. Local DB tests: owner CRUD, other owner can't read or write, second schedule for a brand fails.
 - **Files:** `supabase/migrations/*`, `src/lib/supabase/database.types.ts`, `src/features/brands/schemas.ts`, `src/lib/db/brands.ts`, `src/lib/db/brands.test.ts`
 - **Agent:** backend
 - **Accept:**
-  - [ ] `supabase db reset` applies cleanly; types regenerated
-  - [ ] schema tests: invalid URL, `r/` prefix, empty active schedule and over-long lists are rejected with readable messages
-  - [ ] local DB tests pass, skipped when the DB is down
+  - [x] `supabase db reset` applies cleanly; types regenerated
+  - [x] schema tests: invalid URL, `r/` prefix, empty active schedule and over-long lists are rejected with readable messages
+  - [x] local DB tests pass, skipped when the DB is down
 
 ### [ ] 2. Brands list
 - **Build:** `/brands` reads `listBrands()`: card per brand with name, languages, enabled modules, schedule ("Daily 07:00 UTC · 6 sources" / "Manual only"), link to edit; "Add brand" button. States: loading skeleton, empty (next action: add brand), error with retry, not configured, long names / prompts truncated.
@@ -65,8 +65,10 @@ The owner can set up what the scout looks for, per brand, from the dashboard (on
 - **Decided 2026-12-22:** one schedule per brand; cadence presets stored as UTC cron (manual only, daily 07:00, every 12 h, every 6 h); sources = RSS URLs, subreddits, search queries, ≤ 20 each. No custom cron in MVP.
 - **Decided 2026-12-22:** all six modules are listed with switches; modules not built yet are disabled with "Coming later" (in MVP: all of them until 007 ships `blog_writer`).
 - **Decided 2026-12-22:** the agent writes the real Calmisu / Freelancer IG prompts and default sources (no medical claims); the owner edits them in the UI.
+- `create_brand()` SQL function (security invoker) shipped as its own migration next to the constraint one; both are new and unapplied anywhere but local. (Noted.)
 - How 004 runs schedules (one Trigger.dev dispatcher task reading `scout_schedules` vs syncing imperative schedules). (Recommended: dispatcher every 15 min, decided in 004.)
 
 ## Log
 | Date | Slice | Result | Notes / files |
 | --- | --- | --- | --- |
+| 2026-12-22 | 1 | done | Migrations `20261222140000_scout_schedule_per_brand.sql` (unique `brand_id`, non-blank cron, drops the redundant index) and `20261222140100_create_brand_function.sql` (`create_brand()`, security invoker: brand + 6 modules off + inactive empty schedule in one transaction). `schemas.ts`: brand form, sources (paths like `sources.rss.2` for row errors), presets; manual = `active = false` with placeholder cron `0 7 * * *`. `src/lib/db/brands.ts`: list / get / create / update / delete / module toggle / save schedule, `...For(client, …)` cores for tests. Tests 182/182 with DB up (brands DB suite skips when down). setup.md lists all 4 migrations; data-model.md notes the schedule shape. |

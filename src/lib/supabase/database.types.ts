@@ -304,7 +304,7 @@ export type Database = {
           {
             foreignKeyName: "scout_schedules_brand_id_fkey"
             columns: ["brand_id"]
-            isOneToOne: false
+            isOneToOne: true
             referencedRelation: "brands"
             referencedColumns: ["id"]
           },
@@ -460,6 +460,15 @@ export type Database = {
         Returns: number
       }
       coin_release: { Args: { p_job: string }; Returns: boolean }
+      create_brand: {
+        Args: {
+          p_languages: string[]
+          p_name: string
+          p_niche_prompt: string
+          p_voice_prompt: string
+        }
+        Returns: string
+      }
       current_app_role: {
         Args: never
         Returns: Database["public"]["Enums"]["app_role"]
