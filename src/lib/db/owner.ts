@@ -3,13 +3,19 @@ import type { AppRole } from "@/lib/auth/roles";
 import type { Database } from "@/lib/supabase/database.types";
 
 // Local owner bootstrap used by `pnpm db:owner` (scripts/db-owner.ts): create the owner auth user,
-// promote them to super_admin and add the two seed brands with every module off. Idempotent.
-// Type-only imports on purpose: the script runs this file directly with Node type stripping,
-// which can't resolve the `@/` alias (type imports are erased).
+// promote them to super_admin, add the two seed brands with every module off and an inactive scout
+// schedule with default sources. Idempotent: existing rows (prompts, schedules, modules) are never
+// overwritten. Type-only imports on purpose: the script runs this file directly with Node type
+// stripping, which can't resolve the `@/` alias (type imports are erased). So no runtime imports
+// from `@/features/brands/schemas`; the test checks the seed data against it.
 
 type ServiceClient = SupabaseClient<Database>;
 type ModuleKey = Database["public"]["Enums"]["module_key"];
 type BrandInsert = Database["public"]["Tables"]["brands"]["Insert"];
+
+// Same as MANUAL_PLACEHOLDER_CRON in src/features/brands/schemas.ts (and the create_brand SQL
+// function). A "manual" schedule keeps this cron with active = false; owner.test.ts checks they match.
+export const SEED_SCHEDULE_CRON = "0 7 * * *";
 
 export const MODULE_KEYS = [
   "deep_research",
@@ -25,23 +31,51 @@ type MissingModuleKeys = Exclude<ModuleKey, (typeof MODULE_KEYS)[number]>;
 const ALL_MODULE_KEYS_LISTED: MissingModuleKeys extends never ? true : never = true;
 void ALL_MODULE_KEYS_LISTED;
 
-type SeedBrand = Pick<BrandInsert, "name" | "niche_prompt" | "voice_prompt" | "languages">;
+// Default scout sources, same shape as sourcesSchema (src/features/brands/schemas.ts).
+type SeedSources = {
+  readonly rss: readonly string[];
+  readonly subreddits: readonly string[];
+  readonly queries: readonly string[];
+};
 
-// Placeholder prompts; the real ones are written in spec 003.
+type SeedBrand = Pick<BrandInsert, "name" | "niche_prompt" | "voice_prompt" | "languages"> & {
+  sources: SeedSources;
+};
+
 export const SEED_BRANDS = [
   {
     name: "Calmisu",
     languages: ["en"],
     niche_prompt:
-      "Placeholder (replace in 003): wellness and anxiety-relief content for the Calmisu blog: calm, practical self-care ideas for everyday stress. No medical claims, diagnoses or treatment advice.",
-    voice_prompt: "Placeholder: warm, calm and plain-spoken; second person; short paragraphs.",
+      "Calmisu is a calm, practical wellness blog for adults dealing with everyday stress and anxiety. Good topics: simple self-care routines, breathing and grounding exercises, sleep habits, digital wellbeing, mindful breaks at work, journaling prompts, gentle movement, new research on stress explained in plain language, seasonal stressors (holidays, deadlines, travel). Skip: medical diagnoses, medication or supplements advice, therapy replacement claims, crisis or self-harm topics, celebrity gossip, sensational or fear-based news. Every topic must be safe to write about without medical claims.",
+    voice_prompt:
+      "Warm, calm and plain-spoken. Speak to the reader as 'you', short paragraphs, concrete small steps. No medical claims, no promises of cures; suggest seeing a professional when something sounds serious.",
+    sources: {
+      rss: [
+        "https://www.psychologytoday.com/us/front/feed",
+        "https://greatergood.berkeley.edu/site/rss/articles",
+        "https://news.google.com/rss/search?q=stress+anxiety+self-care&hl=en-US&gl=US&ceid=US:en",
+      ],
+      subreddits: ["Anxiety", "selfcare", "Mindfulness"],
+      queries: ["new research stress relief habits", "simple anxiety coping techniques"],
+    },
   },
   {
     name: "Freelancer Instagram",
     languages: ["en", "uk"],
     niche_prompt:
-      "Placeholder (replace in 003): freelance web development and AI workflows: practical tips, tools and behind-the-scenes of client work.",
-    voice_prompt: "Placeholder: friendly and practical; first person; short captions in English and Ukrainian.",
+      "Instagram for a freelance web developer who builds sites, apps and AI workflows for clients. Good topics: practical web dev tips (Next.js, React, TypeScript, Supabase), AI tools and agents that save time in real projects, automation for small businesses, freelancing (pricing, clients, proposals, productivity), before/after of client work, new tool releases worth trying. Skip: hype without a practical takeaway, crypto, drama, generic motivation quotes.",
+    voice_prompt:
+      "Friendly and practical, first person, like a developer sharing what worked this week. Short captions with one clear takeaway; posts in English and Ukrainian.",
+    sources: {
+      rss: [
+        "https://news.google.com/rss/search?q=AI+tools+developers&hl=en-US&gl=US&ceid=US:en",
+        "https://nextjs.org/feed.xml",
+        "https://dev.to/feed/tag/webdev",
+      ],
+      subreddits: ["webdev", "freelance", "nextjs"],
+      queries: ["new AI coding tools this week", "freelance web developer tips"],
+    },
   },
 ] as const satisfies readonly SeedBrand[];
 
@@ -50,6 +84,8 @@ export type EnsureOwnerBrand = {
   name: string;
   created: boolean;
   modulesAdded: number;
+  // True when this run inserted the brand's scout schedule; false when one already existed.
+  scheduleAdded: boolean;
 };
 
 export type EnsureOwnerResult = {
@@ -85,6 +121,29 @@ const ensureUser = async (client: ServiceClient, email: string): Promise<{ id: s
   return { id: data.user.id, created: true };
 };
 
+// Inserts the schedule only when the brand has none (one per brand); an existing schedule keeps its
+// cron, sources and active flag.
+const ensureSchedule = async (client: ServiceClient, brandId: string, brand: SeedBrand): Promise<boolean> => {
+  const schedule = await client
+    .from("scout_schedules")
+    .upsert(
+      {
+        brand_id: brandId,
+        cron: SEED_SCHEDULE_CRON,
+        active: false,
+        sources: {
+          rss: [...brand.sources.rss],
+          subreddits: [...brand.sources.subreddits],
+          queries: [...brand.sources.queries],
+        },
+      },
+      { onConflict: "brand_id", ignoreDuplicates: true },
+    )
+    .select("id");
+  if (schedule.error) return fail(`scout_schedules for "${brand.name}"`, schedule.error.message);
+  return schedule.data.length > 0;
+};
+
 const ensureBrand = async (client: ServiceClient, ownerId: string, brand: SeedBrand): Promise<EnsureOwnerBrand> => {
   const existing = await client
     .from("brands")
@@ -101,7 +160,13 @@ const ensureBrand = async (client: ServiceClient, ownerId: string, brand: SeedBr
   if (!id) {
     const inserted = await client
       .from("brands")
-      .insert({ ...brand, languages: [...(brand.languages ?? [])], owner_id: ownerId })
+      .insert({
+        name: brand.name,
+        niche_prompt: brand.niche_prompt,
+        voice_prompt: brand.voice_prompt,
+        languages: [...(brand.languages ?? [])],
+        owner_id: ownerId,
+      })
       .select("id")
       .single();
     if (inserted.error) return fail(`insert brand "${brand.name}"`, inserted.error.message);
@@ -118,7 +183,9 @@ const ensureBrand = async (client: ServiceClient, ownerId: string, brand: SeedBr
     .select("module");
   if (modules.error) return fail(`brand_modules for "${brand.name}"`, modules.error.message);
 
-  return { id, name: brand.name, created, modulesAdded: modules.data.length };
+  const scheduleAdded = await ensureSchedule(client, id, brand);
+
+  return { id, name: brand.name, created, modulesAdded: modules.data.length, scheduleAdded };
 };
 
 export const normalizeOwnerEmail = (email: string): string => email.trim().toLowerCase();

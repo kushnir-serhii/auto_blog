@@ -50,12 +50,12 @@ The owner can set up what the scout looks for, per brand, from the dashboard (on
   - [ ] toggling a module writes `brand_modules.enabled`; saving the schedule writes `cron`, `sources`, `active`
   - [ ] invalid sources show which row is wrong; every state designed; 375px, light and dark
 
-### [ ] 5. Real prompts for the seed brands
+### [x] 5. Real prompts for the seed brands
 - **Build:** replace the placeholder niche / voice prompts in `SEED_BRANDS` with the agreed ones and default sources per brand (inactive schedule); `db:owner` fills schedules for existing brands without overwriting prompts already edited.
 - **Files:** `src/lib/db/owner.ts`, `src/lib/db/owner.test.ts`, `docs/setup.md`
 - **Agent:** backend · **Model:** haiku
 - **Accept:**
-  - [ ] fresh `db:owner` creates both brands with real prompts and an inactive schedule with sources; re-run changes nothing
+  - [x] fresh `db:owner` creates both brands with real prompts and an inactive schedule with sources; re-run changes nothing
 
 ## External needs
 - None for local work. The new migration goes into [setup.md](../setup.md) "Migrations to apply".
@@ -72,3 +72,4 @@ The owner can set up what the scout looks for, per brand, from the dashboard (on
 | Date | Slice | Result | Notes / files |
 | --- | --- | --- | --- |
 | 2026-12-22 | 1 | done | Migrations `20261222140000_scout_schedule_per_brand.sql` (unique `brand_id`, non-blank cron, drops the redundant index) and `20261222140100_create_brand_function.sql` (`create_brand()`, security invoker: brand + 6 modules off + inactive empty schedule in one transaction). `schemas.ts`: brand form, sources (paths like `sources.rss.2` for row errors), presets; manual = `active = false` with placeholder cron `0 7 * * *`. `src/lib/db/brands.ts`: list / get / create / update / delete / module toggle / save schedule, `...For(client, …)` cores for tests. Tests 182/182 with DB up (brands DB suite skips when down). setup.md lists all 4 migrations; data-model.md notes the schedule shape. |
+| 2026-12-22 | 5 | done | Done before 2–4 so the UI has real data. `SEED_BRANDS`: real Calmisu / Freelancer IG niche and voice prompts + default sources (3 RSS, 3 subreddits, 2 queries each); `ensureSchedule` adds an inactive schedule only when missing (`SEED_SCHEDULE_CRON` = `MANUAL_PLACEHOLDER_CRON`, checked by a test); `scheduleAdded` in the result and script output. Re-run changes nothing. Tests 187/187. Local owner for UI checks: `owner@example.test`. Files: `owner.ts`, `owner.test.ts`, `scripts/db-owner.ts`, `setup.md`. |

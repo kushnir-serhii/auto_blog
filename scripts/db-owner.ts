@@ -1,6 +1,7 @@
 // pnpm db:owner <email>: local only. Creates the owner auth user if missing (email confirmed),
 // sets profiles.role = 'super_admin' and adds the seed brands (Calmisu, Freelancer Instagram) with
-// every module off. Safe to run again. Run by Node's built-in type stripping (no tsx), so imports
+// every module off and an inactive scout schedule with default sources. Safe to run again: existing
+// prompts, schedules and modules are never overwritten. Run by Node's built-in type stripping (no tsx), so imports
 // are relative with a .ts extension.
 //
 // Connection: SUPABASE_URL (or NEXT_PUBLIC_SUPABASE_URL) + SUPABASE_SERVICE_ROLE_KEY when set,
@@ -69,7 +70,10 @@ const main = async (): Promise<void> => {
   );
   for (const brand of result.brands) {
     const modules = brand.modulesAdded > 0 ? `${brand.modulesAdded} modules added (off)` : "modules already present";
-    console.log(`Brand "${brand.name}" (${brand.id}): ${brand.created ? "created" : "already existed"}, ${modules}`);
+    const schedule = brand.scheduleAdded ? "schedule added (inactive)" : "schedule already present";
+    console.log(
+      `Brand "${brand.name}" (${brand.id}): ${brand.created ? "created" : "already existed"}, ${modules}, ${schedule}`,
+    );
   }
 };
 
