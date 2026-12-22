@@ -7,6 +7,13 @@ vi.mock("server-only", () => ({}));
 const cookieStore = { getAll: vi.fn(() => []), set: vi.fn() };
 const cookiesMock = vi.fn(async () => cookieStore);
 vi.mock("next/headers", () => ({ cookies: cookiesMock }));
+// connection() needs a Next.js request scope; spied so tests can check when it is (not) awaited.
+// Hoisted: the static next/server import above loads the mock before module code runs.
+const { connectionMock } = vi.hoisted(() => ({ connectionMock: vi.fn(async () => undefined) }));
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/server")>()),
+  connection: connectionMock,
+}));
 
 const { createSupabaseAdminClient } = await import("@/lib/supabase/admin");
 const { createSupabaseBrowserClient } = await import("@/lib/supabase/client");
@@ -28,6 +35,7 @@ describe("supabase clients", () => {
   beforeEach(() => {
     for (const name of SUPABASE_VARS) vi.stubEnv(name, undefined);
     cookiesMock.mockClear();
+    connectionMock.mockClear();
   });
 
   afterEach(() => {
@@ -41,9 +49,10 @@ describe("supabase clients", () => {
       expect(createSupabaseAdminClient()).toBeNull();
     });
 
-    it("server factory does not touch cookies (keeps routes static)", async () => {
+    it("server factory does not touch cookies or connection() (keeps routes static)", async () => {
       await createSupabaseServerClient();
       expect(cookiesMock).not.toHaveBeenCalled();
+      expect(connectionMock).not.toHaveBeenCalled();
     });
 
     it("updateSession passes the request through without cookies", async () => {
@@ -97,6 +106,8 @@ describe("supabase clients", () => {
       const client = await createSupabaseServerClient();
       expect(client).not.toBeNull();
       expect(cookiesMock).toHaveBeenCalledOnce();
+      // Waits for a real request first: supabase-js reads Date.now() while loading the session.
+      expect(connectionMock).toHaveBeenCalledOnce();
     });
 
     it("updateSession redirects a request without a session (307 to /login)", async () => {

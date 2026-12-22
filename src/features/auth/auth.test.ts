@@ -30,6 +30,11 @@ vi.mock("next/headers", () => ({
   cookies: async () => cookieStore,
   headers: async () => requestHeaders,
 }));
+// connection() needs a Next.js request scope; outside one it throws, so it resolves like in a request.
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/server")>()),
+  connection: async () => undefined,
+}));
 
 class RedirectSignal extends Error {
   constructor(readonly url: string) {

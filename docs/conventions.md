@@ -19,9 +19,9 @@ Next.js (App Router) on Vercel · React · TypeScript (strict) · Tailwind 4 · 
 | Trigger.dev tasks | `src/trigger/<pipeline>/<task>.ts` (one task per file) |
 | Pipeline logic (pure, testable) | `src/features/<domain>/` — tasks only orchestrate |
 | External client | `src/lib/<service>/` (`llm`, `telegram`, `fal`, `github`, `instagram`, `sources`) + `fixtures/` |
-| Cost tracking | `src/lib/usage/` (write `usage_events`), `src/lib/coins/` (ledger: hold / charge / release) |
+| Cost tracking | `src/lib/usage/` (cost, `usdToCoins`, usage sinks), `src/lib/db/coins.ts` (ledger: grant / hold / charge / release via SQL functions) |
 | Data access | `src/lib/db/<domain>.ts` — the only DB entry point for features, routes and tasks |
-| Supabase clients | `src/lib/supabase/server.ts`, `client.ts`, `admin.ts` (`server-only`) |
+| Supabase clients | `src/lib/supabase/server.ts`, `client.ts`, `admin.ts` (`server-only`, app code), `service.ts` (no `server-only`; Trigger.dev tasks and scripts only, lint-blocked in app code) |
 | DB types | `src/lib/supabase/database.types.ts` (generated, never hand-edited) |
 | Migrations | `supabase/migrations/<timestamp>_<name>.sql` |
 | Tests | next to the code: `<file>.test.ts`; one test file per feature batch |
@@ -48,7 +48,7 @@ Next.js (App Router) on Vercel · React · TypeScript (strict) · Tailwind 4 · 
 ## Data (Supabase)
 - Every table has `owner_id` (or reaches it through `brand_id`) and RLS in the migration that creates it: users see their own rows, `admin` / `super_admin` see all.
 - `admin.ts` (service role) is used only by tasks, webhooks and admin actions; it imports `server-only`.
-- `coin_ledger` is append-only: no UPDATE / DELETE, not even for admins. Balance = `coin_balances` view.
+- `coin_ledger` is append-only: no UPDATE / DELETE for anyone (revoked + trigger) and no direct INSERT; rows are written only by `coin_grant` / `coin_hold` / `coin_charge` / `coin_release`. Balance = `coin_balances` view.
 - `usage_events.cost_usd` is the real provider cost, computed from the API's reported usage and the price table in `src/lib/usage/prices.ts` (kept in step with [coins-and-costs.md](coins-and-costs.md)).
 
 ## Integrations and jobs

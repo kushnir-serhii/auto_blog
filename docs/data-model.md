@@ -109,4 +109,10 @@ Applied in `supabase/migrations/20261222120000_core_schema.sql` (spec 002) with 
 - `profiles.id` → `auth.users` and every `owner_id` → `profiles` on delete cascade; a profile row is created by trigger on sign-up;
 - helpers `current_app_role()`, `is_admin()`; `topics.embedding` comes in spec 004.
 
+Spec 002 slice 4 (`20261222130000_jobs_usage_ledger.sql`):
+- `jobs` + `brand_id`, `updated_at`, checks on `kind` (scout, research, write, image, video, publish, example) and `status` (queued, running, succeeded, failed, cancelled); `(brand_id, owner_id)` → `brands (id, owner_id)`;
+- `usage_events` + `owner_id`, `coins`; `provider`, `model`, `units` not null; `(job_id, owner_id)` → `jobs (id, owner_id)`;
+- `coin_ledger`: `owner_id` not null, sign checked per kind, one hold / charge / release per job, append-only trigger (DELETE allowed only after the owner's profile is gone), writes only through `coin_grant`, `coin_hold`, `coin_charge`, `coin_release` (errors: `P0001` with message `insufficient_coins`, `invalid_coins`, `owner_not_found`, `job_not_found`, `no_hold`, `coin_ledger_append_only`);
+- `brands` + `unique (id, owner_id)`.
+
 RLS: users see only rows where `owner_id = auth.uid()` (via brand); `admin`/`super_admin` see all.

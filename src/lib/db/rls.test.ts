@@ -16,11 +16,14 @@ import type { TestUser } from "@/lib/db/test-utils/test-users";
 const PUBLIC_TABLES = [
   "brand_modules",
   "brands",
+  "coin_ledger",
   "drafts",
+  "jobs",
   "profiles",
   "scout_schedules",
   "telegram_links",
   "topics",
+  "usage_events",
 ] as const;
 
 const CONTENT_TABLES = ["brands", "topics", "drafts"] as const;

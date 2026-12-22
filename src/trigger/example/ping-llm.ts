@@ -1,15 +1,13 @@
 import { schemaTask } from "@trigger.dev/sdk";
-import { z } from "zod";
-import { pingLlm } from "@/lib/llm/ping";
+import { jobIdForRun } from "@/lib/db/jobs";
+import { pingJobInputSchema, runPingJob } from "@/lib/llm/ping";
 
-// Thin orchestration only; logic lives in src/lib/llm/ping.ts.
-// Callers trigger with `idempotencyKey: jobId` so a retried trigger does not run twice.
+// Thin orchestration only; the flow lives in src/lib/llm/ping.ts (runPingJob).
+// The job id is derived from the run id, so retried attempts update the same jobs row
+// (idempotency key = job id). Each attempt's LLM call is still logged: it is real cost.
 export const pingLlmTask = schemaTask({
   id: "example-ping-llm",
-  schema: z.object({
-    jobId: z.string().min(1),
-    topic: z.string().min(1).max(200),
-  }),
+  schema: pingJobInputSchema.pick({ ownerId: true, topic: true }),
   maxDuration: 60,
-  run: async (payload) => pingLlm(payload),
+  run: async (payload, { ctx }) => runPingJob({ ...payload, jobId: jobIdForRun(ctx.run.id) }),
 });

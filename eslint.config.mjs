@@ -5,6 +5,30 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  // The service-role client (and the sink setup that creates it) has no `server-only` guard, so it
+  // must never be reachable from routes, components or features; they use `@/lib/supabase/admin`.
+  {
+    files: ["src/app/**", "src/components/**", "src/features/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "@/lib/supabase/service",
+                "**/supabase/service",
+                "@/lib/usage/configure-usage-sink",
+                "**/usage/configure-usage-sink",
+              ],
+              message:
+                "Service-role client for Trigger.dev tasks and scripts only. Use @/lib/supabase/admin (server-only) in app code.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

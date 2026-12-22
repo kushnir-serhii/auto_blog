@@ -19,3 +19,21 @@ export const llmCostUsd = ({ model, inputTokens, outputTokens, webSearches = 0 }
   const searches = (webSearches * WEB_SEARCH_USD_PER_1K) / 1_000;
   return roundUsd(tokens + searches);
 };
+
+// docs/coins-and-costs.md: 1 coin = $0.01 retail, retail ≈ 3× provider cost.
+export const RETAIL_MARKUP = 3;
+export const USD_PER_COIN = 0.01;
+// $0.01 per coin in 1e-5 USD steps; an integer so the division stays exact.
+const STEPS_PER_COIN = 1_000;
+
+// Coins for a provider cost: ceil(costUsd × 3 / $0.01), at least 1 for any non-zero cost, 0 for free.
+// Works on whole 1e-5 USD steps (the numeric(10,5) precision) so float noise can't add a coin
+// (0.07 × 300 = 21.000000000000004 in floats).
+export const usdToCoins = (costUsd: number): number => {
+  if (!Number.isFinite(costUsd) || costUsd < 0) {
+    throw new RangeError(`usdToCoins: cost must be a finite number >= 0, got ${costUsd}`);
+  }
+  const steps = Math.round(costUsd * 1e5);
+  if (steps === 0) return costUsd > 0 ? 1 : 0;
+  return Math.ceil((steps * RETAIL_MARKUP) / STEPS_PER_COIN);
+};

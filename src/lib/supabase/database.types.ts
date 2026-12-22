@@ -104,6 +104,51 @@ export type Database = {
           },
         ]
       }
+      coin_ledger: {
+        Row: {
+          coins: number
+          created_at: string
+          id: number
+          job_id: string | null
+          kind: Database["public"]["Enums"]["ledger_kind"]
+          note: string | null
+          owner_id: string
+        }
+        Insert: {
+          coins: number
+          created_at?: string
+          id?: number
+          job_id?: string | null
+          kind: Database["public"]["Enums"]["ledger_kind"]
+          note?: string | null
+          owner_id: string
+        }
+        Update: {
+          coins?: number
+          created_at?: string
+          id?: number
+          job_id?: string | null
+          kind?: Database["public"]["Enums"]["ledger_kind"]
+          note?: string | null
+          owner_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "coin_ledger_job_id_owner_id_fkey"
+            columns: ["job_id", "owner_id"]
+            isOneToOne: false
+            referencedRelation: "jobs"
+            referencedColumns: ["id", "owner_id"]
+          },
+          {
+            foreignKeyName: "coin_ledger_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       drafts: {
         Row: {
           brand_id: string
@@ -152,6 +197,60 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "topics"
             referencedColumns: ["id", "brand_id"]
+          },
+        ]
+      }
+      jobs: {
+        Row: {
+          brand_id: string | null
+          created_at: string
+          error: string | null
+          est_coins: number | null
+          id: string
+          kind: string
+          owner_id: string
+          ref_id: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          brand_id?: string | null
+          created_at?: string
+          error?: string | null
+          est_coins?: number | null
+          id?: string
+          kind: string
+          owner_id: string
+          ref_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          brand_id?: string | null
+          created_at?: string
+          error?: string | null
+          est_coins?: number | null
+          id?: string
+          kind?: string
+          owner_id?: string
+          ref_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "jobs_brand_id_owner_id_fkey"
+            columns: ["brand_id", "owner_id"]
+            isOneToOne: false
+            referencedRelation: "brands"
+            referencedColumns: ["id", "owner_id"]
+          },
+          {
+            foreignKeyName: "jobs_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -278,11 +377,89 @@ export type Database = {
           },
         ]
       }
+      usage_events: {
+        Row: {
+          coins: number
+          cost_usd: number
+          created_at: string
+          id: number
+          job_id: string
+          model: string
+          owner_id: string
+          provider: string
+          units: Json
+        }
+        Insert: {
+          coins?: number
+          cost_usd: number
+          created_at?: string
+          id?: number
+          job_id: string
+          model: string
+          owner_id: string
+          provider: string
+          units?: Json
+        }
+        Update: {
+          coins?: number
+          cost_usd?: number
+          created_at?: string
+          id?: number
+          job_id?: string
+          model?: string
+          owner_id?: string
+          provider?: string
+          units?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "usage_events_job_id_owner_id_fkey"
+            columns: ["job_id", "owner_id"]
+            isOneToOne: false
+            referencedRelation: "jobs"
+            referencedColumns: ["id", "owner_id"]
+          },
+          {
+            foreignKeyName: "usage_events_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
-      [_ in never]: never
+      coin_balances: {
+        Row: {
+          balance: number | null
+          owner_id: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "coin_ledger_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
+      coin_charge: {
+        Args: { p_coins: number; p_job: string }
+        Returns: boolean
+      }
+      coin_grant: {
+        Args: { p_coins: number; p_note?: string; p_owner: string }
+        Returns: number
+      }
+      coin_hold: {
+        Args: { p_coins: number; p_job: string; p_owner: string }
+        Returns: number
+      }
+      coin_release: { Args: { p_job: string }; Returns: boolean }
       current_app_role: {
         Args: never
         Returns: Database["public"]["Enums"]["app_role"]

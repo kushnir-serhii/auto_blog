@@ -20,10 +20,11 @@ import { callLlm, LlmOutputError } from "@/lib/llm/client";
 import { MODELS, modelForTask } from "@/lib/llm/models";
 import { pingLlm, pingOutputSchema } from "@/lib/llm/ping";
 import { runLlmWithUsage } from "@/lib/llm/run-llm-with-usage";
-import { llmCostUsd } from "@/lib/usage/cost";
+import { llmCostUsd, usdToCoins } from "@/lib/usage/cost";
 import { getMemoryUsageSink } from "@/lib/usage/record-usage";
 
 const base = { system: "sys", prompt: "hello", maxTokens: 256, fixture: "ping" as const };
+const OWNER_ID = "6f1c1d1e-9a43-4b8e-8f43-2b7f3c0e9a11";
 
 beforeEach(() => {
   vi.stubEnv("ANTHROPIC_API_KEY", "");
@@ -127,30 +128,44 @@ describe("llmCostUsd (docs/coins-and-costs.md prices)", () => {
 
 describe("runLlmWithUsage", () => {
   it("records exactly one usage event with the job id, also in fixture mode", async () => {
-    const result = await runLlmWithUsage({ ...base, jobId: "job-123", task: "scout", schema: pingOutputSchema });
+    const result = await runLlmWithUsage({
+      ...base,
+      jobId: "job-123",
+      ownerId: OWNER_ID,
+      task: "scout",
+      schema: pingOutputSchema,
+    });
     const events = getMemoryUsageSink().events;
 
     expect(events).toHaveLength(1);
     expect(events[0]).toEqual({
       jobId: "job-123",
+      ownerId: OWNER_ID,
       provider: "anthropic",
       model: MODELS.haiku,
       units: { ...result.usage, task: "scout", mode: "fixture" },
       costUsd: llmCostUsd({ model: MODELS.haiku, ...result.usage }),
     });
     expect(result.costUsd).toBe(events[0]?.costUsd);
+    expect(result.coins).toBe(usdToCoins(result.costUsd));
     expect(anthropicCtor).not.toHaveBeenCalled();
   });
 
   it("does not record usage when the call fails validation", async () => {
     await expect(
-      runLlmWithUsage({ ...base, jobId: "job-x", task: "scout", schema: z.object({ nope: z.string() }) }),
+      runLlmWithUsage({
+        ...base,
+        jobId: "job-x",
+        ownerId: OWNER_ID,
+        task: "scout",
+        schema: z.object({ nope: z.string() }),
+      }),
     ).rejects.toBeInstanceOf(LlmOutputError);
     expect(getMemoryUsageSink().events).toHaveLength(0);
   });
 
   it("pingLlm (used by the example task) returns data + cost from fixtures", async () => {
-    const out = await pingLlm({ jobId: "job-ping", topic: "evening calm" });
+    const out = await pingLlm({ jobId: "job-ping", ownerId: OWNER_ID, topic: "evening calm" });
     expect(out.data.reply).toBe("pong");
     expect(out.mode).toBe("fixture");
     expect(out.costUsd).toBeGreaterThanOrEqual(0);

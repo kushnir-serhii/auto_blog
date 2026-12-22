@@ -1,5 +1,6 @@
-// Mirrors the planned `usage_events` row (spec 002). Until that table exists, events go to an
-// in-memory sink; 002 swaps in a Supabase-backed sink via `setUsageSink`.
+// One `usage_events` row per paid call. The active sink is the in-memory one by default (tests,
+// fixture runs without Supabase); `configureUsageSink` swaps in the Supabase sink when the service
+// env is set. Coins are derived from costUsd by the sink (`usdToCoins`).
 
 export type UsageProvider = "anthropic" | "fal" | "veo";
 
@@ -13,6 +14,8 @@ export type UsageUnits = {
 
 export type UsageEvent = {
   jobId: string;
+  // Owner of the job; denormalised onto usage_events for RLS and the Usage page.
+  ownerId: string;
   provider: UsageProvider;
   model: string;
   units: UsageUnits;
