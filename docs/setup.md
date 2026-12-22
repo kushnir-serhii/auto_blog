@@ -15,9 +15,20 @@ Everything the owner connects by hand: accounts, keys, migrations. Agents add a 
 ## Local Supabase (Docker)
 1. Start Docker Desktop (its data lives on `D:\Docker\DockerDesktopWSL`).
 2. `pnpm db:start`, then copy the API URL (`http://127.0.0.1:55321`), the anon key and the service role key from its output into `.env.local`.
-3. `pnpm db:types` after every migration; `pnpm db:stop` when done (the volume stays).
+3. `pnpm db:owner <email>` once (creates you as `super_admin` + the two brands), then sign in at `http://localhost:3000/login` with the link from Mailpit (`http://127.0.0.1:55324`).
+4. `pnpm db:types` after every migration; `pnpm db:stop` when done (the volume stays).
 - Own ports (553xx) so it runs next to other local Supabase projects: API 55321, DB 55322, Studio 55323, Mailpit 55324, analytics 55327.
 - The CLI is pinned at 2.98.2 (newer versions crash pnpm on Windows); ignore its "new version" notice.
+
+## Production auth (Supabase project)
+1. Authentication → Sign In / Providers: email on, **Allow new users to sign up: off**.
+2. URL configuration: Site URL = the dashboard URL; redirect URLs: `https://<domain>/auth/callback` and `https://<domain>/auth/callback?next=**` (Supabase matches the query string too).
+3. Create the owner (Authentication → Users → Add user, email confirmed), then in the SQL editor:
+   ```sql
+   update public.profiles set role = 'super_admin'
+   where id = (select id from auth.users where email = '<owner email>');
+   ```
+4. Locally the same is `pnpm db:owner <email>` (also seeds the two brands).
 
 ## Migrations to apply
 None yet.

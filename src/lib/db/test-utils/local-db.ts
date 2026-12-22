@@ -1,9 +1,12 @@
 import { createClient } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { assertLocalUrl } from "@/lib/db/local-guard";
 import type { Database } from "@/lib/supabase/database.types";
 
 // Test-only helpers for suites that run against the local Supabase stack (`pnpm db:start`).
 // They never touch a remote project: every URL is checked to be loopback before use.
+
+export { assertLocalUrl };
 
 export type LocalDbClient = SupabaseClient<Database>;
 
@@ -20,26 +23,11 @@ const DEFAULT_LOCAL_ANON_KEY =
 const DEFAULT_LOCAL_SERVICE_ROLE_KEY =
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU";
 
-const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
-
 const HEALTH_TIMEOUT_MS = 1000;
 
 const fromEnv = (name: string, fallback: string): string => {
   const value = process.env[name]?.trim();
   return value ? value : fallback;
-};
-
-// Throws for anything that isn't a loopback http(s) URL, so DB tests can't hit a real project.
-export const assertLocalUrl = (url: string): void => {
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    throw new Error(`DB tests need a local Supabase URL, got an invalid URL`);
-  }
-  if (!["http:", "https:"].includes(parsed.protocol) || !LOOPBACK_HOSTS.has(parsed.hostname)) {
-    throw new Error(`DB tests only run against localhost / 127.0.0.1, got host "${parsed.hostname}"`);
-  }
 };
 
 // SUPABASE_TEST_URL / SUPABASE_TEST_ANON_KEY / SUPABASE_TEST_SERVICE_ROLE_KEY override the local defaults.

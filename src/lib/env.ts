@@ -82,3 +82,6 @@ export const getTelegramEnv = (): TelegramEnv | null =>
     TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN,
     TELEGRAM_WEBHOOK_SECRET: process.env.TELEGRAM_WEBHOOK_SECRET,
   });
+
+// True when the Supabase group is set (and valid; invalid env still throws).
+export const isSupabaseConfigured = (): boolean => getSupabaseEnv() !== null;

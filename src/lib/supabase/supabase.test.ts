@@ -51,6 +51,14 @@ describe("supabase clients", () => {
       expect(response.headers.get("x-middleware-next")).toBe("1");
       expect(response.headers.get("set-cookie")).toBeNull();
     });
+
+    it("updateSession never redirects without env, even when asked to", async () => {
+      const response = await updateSession(new NextRequest("http://localhost/topics"), {
+        redirectSignedOutTo: "/login",
+      });
+      expect(response.headers.get("x-middleware-next")).toBe("1");
+      expect(response.headers.get("location")).toBeNull();
+    });
   });
 
   describe("with invalid env", () => {
@@ -89,6 +97,19 @@ describe("supabase clients", () => {
       const client = await createSupabaseServerClient();
       expect(client).not.toBeNull();
       expect(cookiesMock).toHaveBeenCalledOnce();
+    });
+
+    it("updateSession redirects a request without a session (307 to /login)", async () => {
+      const response = await updateSession(new NextRequest("http://localhost/topics"), {
+        redirectSignedOutTo: "/login",
+      });
+      expect(response.status).toBe(307);
+      expect(response.headers.get("location")).toBe("http://localhost/login");
+    });
+
+    it("updateSession passes through without a session when no redirect is asked", async () => {
+      const response = await updateSession(new NextRequest("http://localhost/topics"));
+      expect(response.headers.get("x-middleware-next")).toBe("1");
     });
 
     it("admin factory returns null without a service role key", () => {

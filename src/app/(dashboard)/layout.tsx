@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { BottomNav } from "@/components/layout/bottom-nav";
 import { MobileHeader } from "@/components/layout/mobile-header";
+import { DashboardGuard } from "@/features/auth/dashboard-guard";
 
 type DashboardLayoutProps = {
   children: ReactNode;
@@ -22,7 +23,7 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => (
         id="main"
         className="mx-auto flex w-full max-w-content flex-1 flex-col gap-6 px-4 pt-6 pb-[calc(var(--spacing-bottom-nav)+env(safe-area-inset-bottom)+var(--spacing)*6)] md:px-8 md:pt-10 md:pb-10"
       >
-        {children}
+        <DashboardGuard>{children}</DashboardGuard>
       </main>
     </div>
     <BottomNav />

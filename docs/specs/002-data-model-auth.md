@@ -25,14 +25,14 @@ The owner can sign in to the dashboard and every later spec has real tables to w
   - [x] user A can't read or write user B's brand, topic or draft; an admin can read both; a user can't raise their own role
   - [x] `pnpm test` passes with Docker stopped (RLS suite skipped) and with the local DB running (suite runs)
 
-### [ ] 2. Auth: sign-in flow, guard, owner script
+### [x] 2. Auth: sign-in flow, guard, owner script
 - **Build:** email magic link (Supabase OTP) — server action sends the link, `src/app/auth/callback/route.ts` exchanges the code, sign-out action. `src/lib/auth/`: `getCurrentUser()`, `requireUser()`, `requireRole(role)` (server only). Dashboard layout: with Supabase configured and no session → redirect to `/login`; with Supabase not configured → render with a "Supabase not configured" notice (so dev and the UI check work without keys). Public sign-up off in `config.toml` (owner is invited / created by the script). `pnpm db:owner <email>` (local only): creates the user if missing and sets `super_admin`. Seed: Calmisu and freelancer IG brands for that owner, with placeholder niche / voice prompts and all modules off.
 - **Files:** `src/lib/auth/*`, `src/features/auth/actions.ts`, `src/app/auth/callback/route.ts`, `src/app/(dashboard)/layout.tsx`, `scripts/db-owner.ts`, `supabase/seed.sql`, `supabase/config.toml`, `package.json`
 - **Agent:** backend
 - **Accept:**
-  - [ ] with the local DB: magic link from Mailpit signs the owner in; `/topics` without a session redirects to `/login`; sign-out works
-  - [ ] `requireRole` rejects a `user` for an admin-only check (unit test)
-  - [ ] without Supabase env all dashboard routes still render (UI check stays green)
+  - [x] with the local DB: magic link from Mailpit signs the owner in; `/topics` without a session redirects to `/login`; sign-out works
+  - [x] `requireRole` rejects a `user` for an admin-only check (unit test)
+  - [x] without Supabase env all dashboard routes still render (UI check stays green)
 
 ### [ ] 3. Sign-in page + account menu
 - **Build:** `/login` page: email field, "Send magic link" button, states: idle, sending, sent ("Check your email"), error with retry, "Supabase not configured" notice. Shell gets the signed-in email + sign-out (sidebar footer on desktop, header menu on mobile); hidden when not configured.
@@ -74,8 +74,11 @@ The owner can sign in to the dashboard and every later spec has real tables to w
 - Deleting a topic cascades to its drafts, including published ones. Switch to `restrict` (used topics only get `status = used`)? (Recommended: decide in 007 when publishing exists.)
 - `telegram_links.chat_id` unique? (Recommended: decide in 005.)
 - `rls_status()` (service-role only) also ships to production for the RLS test. Keep? (Recommended: yes, harmless.)
+- Magic-link request is slower for a known email than an unknown one (waits for the send), which hints at which emails have accounts. Acceptable while sign-up is off? (Recommended: yes for MVP; revisit with SaaS.)
+- "Supabase configured" is decided at build time (static vs partial prerender). Fine on Vercel (env at build). (Noted.)
 
 ## Log
 | Date | Slice | Result | Notes / files |
 | --- | --- | --- | --- |
 | 2026-12-22 | 1 | done | Ports 553xx (api 55321, db 55322, shadow 55320, studio 55323, mailpit 55324, analytics 55327, inspector 55383). Migration `20261222120000_core_schema.sql`: `vector` ext, 4 enums, 7 tables with RLS, `handle_new_user` trigger, `current_app_role()` / `is_admin()`, `rls_status()` (service role), anon revoked, profiles: only `display_name` updatable; drafts → topics composite FK `(topic_id, brand_id)`. Tests: 60/60 with DB up, 32 passed + 28 skipped with DB down; harness refuses non-localhost URLs. Files: `supabase/config.toml`, `supabase/migrations/*`, `database.types.ts`, `src/lib/db/rls.test.ts`, `src/lib/db/test-utils/*`, `.env.example` |
+| 2026-12-22 | 2 | done | Magic link (`shouldCreateUser:false`; unknown email → "sent"), `/auth/callback` (PKCE code or token_hash; `safeNextPath` relative-only), `signOut`, `src/lib/auth/` (`hasRole`/`requireRole`, `getCurrentUser`). Proxy now 307s signed-out visitors to `/login` (layout guard stays as a second check); redirects use the request Host (NextRequest rewrites 127.0.0.1 → localhost). Not configured → shell + notice, still static; configured → partial prerender behind `<Suspense>`. `[auth] enable_signup = false` (`[auth.email] enable_signup` stays true: it is the email-provider switch); redirect allow-list has exact and `?next=**` callback entries. `pnpm db:owner <email>` on plain Node (`allowImportingTsExtensions`), idempotent, seeds 2 brands × 6 modules off. `allowedDevOrigins: ["127.0.0.1"]`. Tests: 99/99 DB up, 66 + 33 skipped DB down; UI check 12/12 (login, topics, usage). |
