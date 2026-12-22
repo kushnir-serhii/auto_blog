@@ -46,7 +46,7 @@ create table topics (
   angle text,
   sources jsonb,
   score numeric,
-  embedding vector(1024),
+  -- embedding vector(N): added in spec 004 with the embedding provider
   status text default 'new',           -- new | saved | skipped | used
   created_at timestamptz default now()
 );

@@ -14,7 +14,7 @@ The single source of truth for what is done, what is next, and in which order. `
 | # | Spec | Phase | Status | Depends on |
 | --- | --- | --- | --- | --- |
 | 001 | [Scaffold: Next.js + Supabase + Trigger.dev](specs/001-scaffold.md) | 1 | done | — |
-| 002 | Data model + auth (schema, RLS, owner as `super_admin`, usage + ledger helpers) | 1 | not written | 001 |
+| 002 | [Data model + auth](specs/002-data-model-auth.md) | 1 | ready | 001 |
 | 003 | Brands + scout schedules (dashboard) | 1 | not written | 002 |
 | 004 | Topic Scout job (sources, dedupe, Haiku scoring, usage logging) | 1 | not written | 002 |
 | 005 | Telegram bot: chat link, alerts, Save / Skip | 1 | not written | 004 |
