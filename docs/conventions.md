@@ -15,7 +15,7 @@ Next.js (App Router) on Vercel · React · TypeScript (strict) · Tailwind 4 · 
 | Server actions | `src/features/<domain>/actions.ts` (`'use server'`) |
 | Feature component | `src/features/<domain>/<component>.tsx` |
 | Shared UI | `src/components/`, `src/components/layout/` |
-| shadcn primitive | `src/components/ui/<name>.tsx` (as the CLI generated it) |
+| shadcn primitive | `src/components/ui/<name>.tsx` (CLI output; only sizes / focus changed for 44px targets and AA) |
 | Trigger.dev tasks | `src/trigger/<pipeline>/<task>.ts` (one task per file) |
 | Pipeline logic (pure, testable) | `src/features/<domain>/` — tasks only orchestrate |
 | External client | `src/lib/<service>/` (`llm`, `telegram`, `fal`, `github`, `instagram`, `sources`) + `fixtures/` |

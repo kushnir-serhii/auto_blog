@@ -1,24 +1,177 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/*
+ * Theme: `.dark` on <html> (set before paint by the theme script, key `auto-blog-theme`).
+ * `.light` / `.dark` can also scope a subtree (used by /design to show both themes).
+ * A `.light` scope cancels `dark:` utilities inside it.
+ */
+@custom-variant dark (&:where(.dark, .dark *):not(:where(.light, .light *)));
 
 @theme inline {
+  /* Colors */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-overlay: var(--overlay);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* Fonts: Geist from the `geist` npm package (next/font/local, no network) */
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-heading: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+
+  /* Radius */
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@theme {
+  /* Layout spacing: h-touch, size-touch, min-h-touch, w-sidebar, h-bottom-nav, max-w-content */
+  --spacing-touch: 2.75rem;
+  --spacing-sidebar: 15rem;
+  --spacing-bottom-nav: 4rem;
+  --container-content: 64rem;
+}
+
+/* Light (default). Accent: calm teal, hue 195. Neutrals: near-zero chroma, cool tint. */
+:root,
+.light {
+  color-scheme: light;
+  --radius: 0.625rem;
+
+  --background: oklch(0.99 0.002 250);
+  --foreground: oklch(0.2 0.01 250);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.2 0.01 250);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.2 0.01 250);
+  --primary: oklch(0.5 0.09 195);
+  --primary-foreground: oklch(0.99 0.002 250);
+  --secondary: oklch(0.955 0.004 250);
+  --secondary-foreground: oklch(0.25 0.01 250);
+  --muted: oklch(0.965 0.004 250);
+  --muted-foreground: oklch(0.5 0.015 250);
+  --accent: oklch(0.955 0.02 195);
+  --accent-foreground: oklch(0.36 0.07 195);
+  --destructive: oklch(0.52 0.2 27);
+  --border: oklch(0.91 0.005 250);
+  --input: oklch(0.62 0.01 250);
+  --ring: oklch(0.5 0.09 195);
+  --overlay: oklch(0.2 0.01 250 / 40%);
+
+  --chart-1: oklch(0.5 0.09 195);
+  --chart-2: oklch(0.65 0.1 195);
+  --chart-3: oklch(0.55 0.06 250);
+  --chart-4: oklch(0.7 0.12 75);
+  --chart-5: oklch(0.6 0.13 330);
+
+  --sidebar: oklch(0.975 0.003 250);
+  --sidebar-foreground: oklch(0.2 0.01 250);
+  --sidebar-primary: oklch(0.5 0.09 195);
+  --sidebar-primary-foreground: oklch(0.99 0.002 250);
+  --sidebar-accent: oklch(0.935 0.025 195);
+  --sidebar-accent-foreground: oklch(0.36 0.07 195);
+  --sidebar-border: oklch(0.91 0.005 250);
+  --sidebar-ring: oklch(0.5 0.09 195);
+}
+
+.dark {
+  color-scheme: dark;
+
+  --background: oklch(0.17 0.005 250);
+  --foreground: oklch(0.96 0.003 250);
+  --card: oklch(0.21 0.006 250);
+  --card-foreground: oklch(0.96 0.003 250);
+  --popover: oklch(0.21 0.006 250);
+  --popover-foreground: oklch(0.96 0.003 250);
+  --primary: oklch(0.78 0.11 195);
+  --primary-foreground: oklch(0.17 0.02 195);
+  --secondary: oklch(0.27 0.006 250);
+  --secondary-foreground: oklch(0.96 0.003 250);
+  --muted: oklch(0.26 0.006 250);
+  --muted-foreground: oklch(0.71 0.012 250);
+  --accent: oklch(0.29 0.04 195);
+  --accent-foreground: oklch(0.88 0.07 195);
+  --destructive: oklch(0.7 0.17 25);
+  --border: oklch(0.3 0.006 250);
+  --input: oklch(0.52 0.01 250);
+  --ring: oklch(0.78 0.11 195);
+  --overlay: oklch(0.05 0 0 / 60%);
+
+  --chart-1: oklch(0.78 0.11 195);
+  --chart-2: oklch(0.62 0.09 195);
+  --chart-3: oklch(0.7 0.05 250);
+  --chart-4: oklch(0.8 0.12 75);
+  --chart-5: oklch(0.72 0.13 330);
+
+  --sidebar: oklch(0.19 0.006 250);
+  --sidebar-foreground: oklch(0.96 0.003 250);
+  --sidebar-primary: oklch(0.78 0.11 195);
+  --sidebar-primary-foreground: oklch(0.17 0.02 195);
+  --sidebar-accent: oklch(0.29 0.04 195);
+  --sidebar-accent-foreground: oklch(0.88 0.07 195);
+  --sidebar-border: oklch(0.3 0.006 250);
+  --sidebar-ring: oklch(0.78 0.11 195);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring;
   }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: system-ui, sans-serif;
+  html {
+    @apply font-sans;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  select:not(:disabled),
+  summary,
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  input[type="file"]:not(:disabled),
+  input[type="submit"]:not(:disabled),
+  input[type="reset"]:not(:disabled),
+  input[type="button"]:not(:disabled) {
+    cursor: pointer;
+  }
 }

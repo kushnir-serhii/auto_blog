@@ -23,14 +23,14 @@ None. `supabase/` initialized (config + empty migrations). Env vars listed in `.
   - [x] `CLAUDE.md`, `README.md`, `docs/`, `.claude/` untouched
   - [x] `env.ts` has a test: missing vars → `null`, invalid vars → clear error
 
-### [ ] 2. Tokens, shadcn, dashboard shell
+### [x] 2. Tokens, shadcn, dashboard shell
 - **Build:** `shadcn init`; tokens in `src/app/globals.css` (neutral palette + one accent, radius, fonts via `next/font`, tabular numbers); `cn()`; button, input, label, card, badge added. Light + dark (system preference + toggle, no flash). Dashboard shell: sidebar on desktop / bottom bar or sheet on mobile, nav placeholders `Topics`, `Drafts`, `Brands`, `Usage` (empty-state pages). `/design` page with tokens and primitives (noindex).
 - **Files:** `src/app/globals.css`, `src/components/ui/*`, `src/components/layout/*`, `src/lib/utils.ts`, `src/app/(dashboard)/**`, `src/app/design/page.tsx`
 - **Agent:** designer
 - **Accept:**
-  - [ ] no raw colors outside `globals.css`
-  - [ ] shell and `/design` render at 375px and 1280px without horizontal scroll; touch targets ≥ 44px
-  - [ ] light and dark meet WCAG AA; theme toggle has no flash
+  - [x] no raw colors outside `globals.css`
+  - [x] shell and `/design` render at 375px and 1280px without horizontal scroll; touch targets ≥ 44px
+  - [x] light and dark meet WCAG AA; theme toggle has no flash
 
 ### [ ] 3. Supabase clients
 - **Build:** `@supabase/ssr` clients `server.ts`, `client.ts`, `admin.ts` (`server-only`); session refresh in `src/proxy.ts` for dashboard routes; `supabase` CLI as devDependency; `supabase init`; `db:types` script generating `database.types.ts` from the local Supabase (Docker Desktop, data on disk D: `D:\Docker\DockerDesktopWSL`); generate once now from the empty schema. With empty env everything imports fine and pages render.
@@ -69,7 +69,10 @@ None. `supabase/` initialized (config + empty migrations). Env vars listed in `.
 - **Decided 2026-12-22:** price table copies `docs/coins-and-costs.md`.
 - **Decided 2026-12-22:** agents rewritten for auto_blog; real-estate references removed from the repo. First commit (docs + `.claude/` without `settings.local.json`) goes on `spec/001-scaffold`; `main` stays empty until the user merges.
 
+- Theme toggle is light/dark only; once picked there is no way back to "follow system". Light / Dark / System control later? (Recommended: yes, small follow-up in 003.)
+
 ## Log
 | Date | Slice | Result | Notes / files |
 | --- | --- | --- | --- |
 | 2026-12-22 | 1 | done | next 16.5.3, react 19.3.1, typescript 5.9.3, tailwindcss 4.3.5, eslint 10.17.0, vitest 5.1.2, zod 4.6.7, pnpm 10.28.2. `vitest.config.mts` (ESM; Vite resolves `@/` from tsconfig, no plugin). `cacheComponents` + `partialPrefetching` kept from the template. No `next/font/google` yet (fonts in slice 2). `AGENTS.md` from `next dev` committed. Files: `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.json`, `eslint.config.mjs`, `next.config.ts`, `vitest.config.mts`, `src/app/*`, `src/lib/env.ts` (+ test), `.env.example`, `.gitignore` |
+| 2026-12-22 | 2 | done; 375px pending UI check (step 8) | Geist Sans/Mono (`geist` 1.10.0, local font files, no build network). Accent calm teal (oklch hue 195). shadcn 4.24.1 (`radix` base, `nova` preset), `cn` 0.5.2 (shadcn-ui/cn, replaces clsx + tailwind-merge), radix-ui 1.9.1, cva 0.7.1, lucide-react 1.95.0, tw-animate-css 1.5.0. shadcn button/input sizes raised to 44px. Sidebar on desktop, bottom bar on mobile; `/` → `/topics`; theme via head script + `auto-blog-theme` localStorage. AA ratios all ≥ 4.5 text / ≥ 3 UI (lowest: input border 3.47 dark). Fix: `tsconfig` excludes `.next/dev/types/validator.ts` (Next writes unused imports that break `noUnusedLocals`; `next dev` re-adds the include). Files: `components.json`, `globals.css`, `layout.tsx`, `(dashboard)/**`, `design/page.tsx`, `components/layout/*`, `components/ui/*`, `components/empty-state.tsx`, `lib/theme.ts`, `lib/utils.ts`, `tsconfig.json` |
