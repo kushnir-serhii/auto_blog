@@ -1,6 +1,6 @@
 # 001 — Scaffold: Next.js + Supabase + Trigger.dev
 
-**Status:** ready · **Depends on:** — · **Route(s):** `/`, `/design`
+**Status:** in-progress · **Depends on:** — · **Route(s):** `/`, `/design`
 
 ## Goal
 The owner (and every later spec) gets an empty app that builds, lints, tests and runs locally with **no keys**, and already has the seams the pipeline needs: dashboard shell and tokens, Supabase clients, a Trigger.dev task setup, one client pattern with fixture mode + usage logging, and the UI check. Specs 002–006 (MVP core) only add features on top.
@@ -14,14 +14,14 @@ None. `supabase/` initialized (config + empty migrations). Env vars listed in `.
 
 ## Slices
 
-### [ ] 1. Next.js app + tooling
+### [x] 1. Next.js app + tooling
 - **Build:** `create-next-app` in a temp folder, then move into the root (keep `CLAUDE.md`, `README.md`, `docs/`, `.claude/`; merge `.gitignore`). App Router, TS, Tailwind, ESLint, `src/`, `@/` alias, pnpm. Latest stable Next / React / Tailwind 4 pinned at install; exact versions in the Log. Pin `packageManager`. Strict TS (+ `noUnusedLocals`, `noUnusedParameters`, `noUncheckedIndexedAccess`). Scripts `dev`, `build`, `typecheck`, `lint`, `test` (Vitest, one sample test). `src/lib/env.ts`: zod-parsed, lazy getters per group (`supabase`, `anthropic`, `trigger`, `telegram`), each returns `null` when unset. `.gitignore` covers `.env*` (not `.env.example`), `.claude/settings.local.json`, `e2e/screenshots/`.
-- **Files:** `package.json`, `tsconfig.json`, `eslint.config.mjs`, `next.config.ts`, `vitest.config.ts`, `src/app/**`, `src/lib/env.ts`, `.env.example`, `.gitignore`
+- **Files:** `package.json`, `tsconfig.json`, `eslint.config.mjs`, `next.config.ts`, `vitest.config.mts`, `src/app/**`, `src/lib/env.ts`, `.env.example`, `.gitignore`
 - **Agent:** backend
 - **Accept:**
-  - [ ] `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` green with no `.env.local`
-  - [ ] `CLAUDE.md`, `README.md`, `docs/`, `.claude/` untouched
-  - [ ] `env.ts` has a test: missing vars → `null`, invalid vars → clear error
+  - [x] `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` green with no `.env.local`
+  - [x] `CLAUDE.md`, `README.md`, `docs/`, `.claude/` untouched
+  - [x] `env.ts` has a test: missing vars → `null`, invalid vars → clear error
 
 ### [ ] 2. Tokens, shadcn, dashboard shell
 - **Build:** `shadcn init`; tokens in `src/app/globals.css` (neutral palette + one accent, radius, fonts via `next/font`, tabular numbers); `cn()`; button, input, label, card, badge added. Light + dark (system preference + toggle, no flash). Dashboard shell: sidebar on desktop / bottom bar or sheet on mobile, nav placeholders `Topics`, `Drafts`, `Brands`, `Usage` (empty-state pages). `/design` page with tokens and primitives (noindex).
@@ -72,3 +72,4 @@ None. `supabase/` initialized (config + empty migrations). Env vars listed in `.
 ## Log
 | Date | Slice | Result | Notes / files |
 | --- | --- | --- | --- |
+| 2026-12-22 | 1 | done | next 16.5.3, react 19.3.1, typescript 5.9.3, tailwindcss 4.3.5, eslint 10.17.0, vitest 5.1.2, zod 4.6.7, pnpm 10.28.2. `vitest.config.mts` (ESM; Vite resolves `@/` from tsconfig, no plugin). `cacheComponents` + `partialPrefetching` kept from the template. No `next/font/google` yet (fonts in slice 2). `AGENTS.md` from `next dev` committed. Files: `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.json`, `eslint.config.mjs`, `next.config.ts`, `vitest.config.mts`, `src/app/*`, `src/lib/env.ts` (+ test), `.env.example`, `.gitignore` |
