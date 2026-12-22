@@ -1,7 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Next dev indicator overlaps the bottom nav and sidebar footer in UI-check screenshots.
+  devIndicators: false,
+  // `/` has no page of its own: the dashboard starts at Topics.
+  redirects: async () => [{ source: "/", destination: "/topics", permanent: false }],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
