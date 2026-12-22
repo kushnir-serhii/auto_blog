@@ -49,3 +49,5 @@ supabase/.branches/
 
 # trigger.dev
 .trigger/
+/playwright-report/
+/test-results/
