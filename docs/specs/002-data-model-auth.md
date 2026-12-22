@@ -1,6 +1,6 @@
 # 002 — Data model + auth
 
-**Status:** in-progress · **Depends on:** 001 · **Route(s):** `/login`, `/auth/callback`, `/usage`, dashboard routes
+**Status:** done · **Depends on:** 001 · **Route(s):** `/login`, `/auth/callback`, `/usage`, dashboard routes
 
 ## Goal
 The owner can sign in to the dashboard and every later spec has real tables to write to. All tables from [data-model.md](../data-model.md) exist locally with RLS, so the app is multi-tenant ready from day one while only the owner (`super_admin`) uses it. Paid calls stop going to memory: every LLM call writes a `usage_events` row tied to a `jobs` row, coins move only through append-only `coin_ledger` functions, and the Usage page shows the real numbers. Specs 003 (brands UI), 004 (scout job) and 005 (Telegram) build on this.
@@ -51,13 +51,13 @@ The owner can sign in to the dashboard and every later spec has real tables to w
   - [x] one LLM call through `runLlmWithUsage` writes exactly one `usage_events` row linked to its job (local DB test)
   - [x] importing `service.ts` from `src/app/**` fails lint
 
-### [ ] 5. Usage page on real data
+### [x] 5. Usage page on real data
 - **Build:** `/usage` reads the signed-in owner's coin balance and last usage events (provider, model, units, cost USD, coins, date) through `src/lib/db/usage.ts`; month totals (USD, coins). States: loading skeleton, empty, error with retry, not configured, many rows (pagination in the URL).
 - **Files:** `src/app/(dashboard)/usage/*`, `src/features/usage/*`, `src/lib/db/usage.ts`
 - **Agent:** designer (data function by backend if needed)
 - **Accept:**
-  - [ ] with the local DB and a fixture ping run, the row and totals show; numbers `tabular-nums`, costs with units
-  - [ ] all states designed; 375px and 1280px, light and dark
+  - [x] with the local DB and a fixture ping run, the row and totals show; numbers `tabular-nums`, costs with units
+  - [x] all states designed; 375px and 1280px, light and dark
 
 ## External needs
 - None for local work. Later the owner creates the Supabase project, applies the migrations, sets auth redirect URLs and runs the owner promotion SQL (steps go into [setup.md](../setup.md)).
@@ -80,6 +80,8 @@ The owner can sign in to the dashboard and every later spec has real tables to w
 - `super_admin` holds and charges are still written, so the owner's balance goes negative. **Decided 2026-12-22 (default for slice 5):** the Usage page shows "Owner — no balance limit" plus coins spent instead of a negative balance.
 - Deleting an account deletes its ledger (the append-only trigger allows DELETE only when the profile is already gone). Keep history for audit instead? (Recommended: decide in 010.)
 - The lint guard only sees direct imports of `service.ts`; `@/lib/llm/ping` reaches it indirectly. (Recommended: keep task-only modules under `src/trigger/` or `src/lib/jobs/` and restrict those paths too, in 004.)
+- Month totals are summed in the app (1,000-row chunks, up to 50k rows) because PostgREST aggregates are off. Add a `usage_month_totals(owner)` SQL function? (Recommended: yes, in 004 or 010.)
+- Times show in UTC to match the UTC month. Local time later? (Recommended: keep UTC for MVP.)
 
 ## Log
 | Date | Slice | Result | Notes / files |
@@ -88,3 +90,5 @@ The owner can sign in to the dashboard and every later spec has real tables to w
 | 2026-12-22 | 2 | done | Magic link (`shouldCreateUser:false`; unknown email → "sent"), `/auth/callback` (PKCE code or token_hash; `safeNextPath` relative-only), `signOut`, `src/lib/auth/` (`hasRole`/`requireRole`, `getCurrentUser`). Proxy now 307s signed-out visitors to `/login` (layout guard stays as a second check); redirects use the request Host (NextRequest rewrites 127.0.0.1 → localhost). Not configured → shell + notice, still static; configured → partial prerender behind `<Suspense>`. `[auth] enable_signup = false` (`[auth.email] enable_signup` stays true: it is the email-provider switch); redirect allow-list has exact and `?next=**` callback entries. `pnpm db:owner <email>` on plain Node (`allowImportingTsExtensions`), idempotent, seeds 2 brands × 6 modules off. `allowedDevOrigins: ["127.0.0.1"]`. Tests: 99/99 DB up, 66 + 33 skipped DB down; UI check 12/12 (login, topics, usage). |
 | 2026-12-22 | 3 | done | `/login` card: idle, sending (`aria-busy`), sent (focus to heading, `role="status"`, no account disclosure), error (`role="alert"`, `aria-invalid`, value kept), `?error=` banner, not configured (notice + "Open the dashboard"). Account: sidebar footer (email, role badge, sign out) and mobile header dropdown (shadcn `dropdown-menu`, items `min-h-touch`), each in its own Suspense via `account-boundary.tsx`; hidden when not configured. Notice restyled as a calm info banner. Routes unchanged (○ without env, ◐ with). UI check 12/12; signed-in states checked with a throwaway script. Found: dev-only `Date.now()` prerender error from supabase-js session load → fixed in slice 4. |
 | 2026-12-22 | 4 | done | Migration `20261222130000_jobs_usage_ledger.sql`: `jobs` (composite FK `(brand_id, owner_id)` → brands, `updated_at` trigger), `usage_events` (`owner_id`, `coins`; FK `(job_id, owner_id)` → jobs), `coin_ledger` (sign checked per kind, one hold/charge/release per job, update/delete/truncate revoked from everyone and insert from service_role, append-only trigger), `coin_balances` (security_invoker), functions `coin_grant/hold/charge/release` (service role, lock the owner row; errors `P0001` with message `insufficient_coins` etc.; hold/charge/release idempotent per job). `service.ts` (no `server-only`) + ESLint `no-restricted-imports` in app/components/features. `jobs.ts`, `coins.ts` (`insufficient_coins` as a result), `usdToCoins` (×3, 1e-5 steps), Supabase usage sink + `configure-usage-sink.ts`; example task creates a job and logs usage. Fix: `await connection()` in `createSupabaseServerClient()` after the env check removes the dev `Date.now()` prerender error; route statuses unchanged. Tests 145/145 DB up, 79 + 66 skipped DB down. |
+| 2026-12-22 | 5 | done | `src/lib/db/usage.ts` (`getUsageSummary`, `getUsageEvents`; filters by `owner_id` since admins read all; ok / not_configured / error). `/usage`: 4 stat tiles (owner tile "No limit" for super_admin), calls table (desktop) / cards (mobile), fixture badge, long models truncated with `title`, 20 per page via `?page=`, loading / empty / error with retry / not configured / past-the-end states, `error.tsx`. Checked on seeded local data as super_admin and user, 375 / 1280, light / dark. |
+| 2026-12-22 | UI check | 16/16 passed | login, topics, usage, design × mobile/desktop × light/dark (no env); signed-in states reviewed from local-DB screenshots. Fix: `typecheck` runs `next typegen` first (`PageProps` global type missing after a clean `.next`). Spec done. |
