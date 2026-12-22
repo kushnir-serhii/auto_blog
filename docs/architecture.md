@@ -9,7 +9,7 @@
 | LLM | Claude API — Haiku 5.5 (scout, scoring, captions), Sonnet 5.5 (research, articles); structured JSON outputs; web search + web fetch tools |
 | Images | fal.ai — Flux schnell (drafts), Flux 2 pro (final) |
 | Video | Remotion (templates, render in job/Actions) + optional Veo 3.1 Lite / Kling via fal.ai |
-| Notifications | Telegram Bot API (sendMessage + inline_keyboard, webhook → Next.js route) |
+| Notifications (later, not MVP) | Telegram Bot API (sendMessage + inline_keyboard, webhook → Next.js route) |
 | Publish: blog | Octokit commit `.md` + images to `calmisu_landing` (Astro content collection) → existing Pages workflow builds |
 | Publish: Instagram | Instagram Graph API (professional account): create container → publish. Limit 50 posts / 24h |
 | Payments (later) | Stripe Checkout → coin top-ups |
@@ -17,7 +17,7 @@
 ## Scout pipeline
 ```
 schedule/manual → fetch sources (parallel, no LLM) → normalize → embed + dedupe
-→ Haiku score/summarize → save topics → Telegram alert → wait for button
+→ Haiku score/summarize → save topics → Topics inbox (dashboard) → owner action
 ```
 
 ## Module pipeline (on button / dashboard action)
@@ -27,7 +27,7 @@ topic → [deep_research] → writer (blog | ig) → [image_gen] → [video_gen]
 ```
 Each step is a Trigger.dev task: idempotent, retried, writes `usage_events`.
 
-## Telegram
+## Telegram (later, not MVP)
 - One bot; user links chat via `/start <link_token>` → stored in `telegram_links`.
 - Callback data: `<action>:<topic_id>`; verify webhook secret header.
 

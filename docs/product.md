@@ -9,8 +9,9 @@
 - Runs on a schedule per brand (e.g. daily or every 6h) or on demand with a custom prompt.
 - Must be **fast** (target 10–20 s per run) and **cheap**.
 - Steps: fetch sources in parallel (RSS, Google News RSS, Reddit JSON, 2–3 web searches) → dedupe vs past topics (pgvector) → Haiku scores against brand niche → top 3–5 topics with one-line angle + sources.
-- Sends a **Telegram message** with findings and inline buttons:
-  `[✍️ Blog] [📸 IG] [⭐ Save] [🗑 Skip]` — buttons shown only for enabled modules.
+- Saves findings to the dashboard **Topics inbox** with actions:
+  `Blog` · `IG` · `Save` · `Skip` — module actions shown only for enabled modules.
+- Telegram alerts with the same buttons are **out of MVP** (spec 005, later).
 
 ## Optional modules (toggle per brand, default OFF)
 | Module | What it does |
@@ -23,7 +24,7 @@
 | threads_post | Later |
 
 ## Approval
-- Every draft lands in an approval queue (dashboard + Telegram).
+- Every draft lands in an approval queue in the dashboard (Telegram later).
 - Actions: approve, edit, regenerate, reject. Auto-publish is not in MVP.
 - Calmisu is wellness/anxiety content — no medical claims; human review mandatory.
 - AI-generated media is labeled (`is_ai_generated=true` on Instagram).

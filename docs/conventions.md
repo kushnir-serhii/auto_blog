@@ -57,7 +57,7 @@ Next.js (App Router) on Vercel · React · TypeScript (strict) · Tailwind 4 · 
 - Model choice per task lives in one constant file (`src/lib/llm/models.ts`): Haiku for scout, scoring and captions; Sonnet for research and articles. LLM output is structured JSON, validated with zod.
 - Trigger.dev tasks are idempotent (idempotency key = job id), retried, and update `jobs.status`.
 - Publishers (GitHub commit, IG Graph API) run only for a `drafts` row in `approved` status, checked inside the task.
-- Telegram webhook checks the `X-Telegram-Bot-Api-Secret-Token` header; callback data is `<action>:<id>` and validated.
+- Telegram webhook (later, spec 005) checks the `X-Telegram-Bot-Api-Secret-Token` header; callback data is `<action>:<id>` and validated.
 - Never log secrets, tokens or full prompts with personal data.
 
 ## Content

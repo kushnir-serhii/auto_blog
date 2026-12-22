@@ -1,0 +1,72 @@
+# 003 — Brands + scout schedules
+
+**Status:** ready · **Depends on:** 002 · **Route(s):** `/brands`, `/brands/new`, `/brands/[id]`
+
+## Goal
+The owner can set up what the scout looks for, per brand, from the dashboard (on a phone too): the brand's niche and voice prompts, its languages, which optional modules are on, and one scout schedule with its sources (RSS feeds, subreddits, search queries). When it's done, spec 004 (Topic Scout) has real brands and schedules to read, and Calmisu and Freelancer Instagram have real prompts instead of placeholders. No scout runs here and no paid calls are made.
+
+## Scope
+- In: brands list on real data; create / edit / delete a brand; module toggles per brand (`brand_modules`, default off); one scout schedule per brand (cadence preset, sources, active); zod schemas for brand form and `scout_schedules.sources` shared with 004; real prompts for the two seed brands; all screen states.
+- Out: running the scout or registering schedules in Trigger.dev (004); module settings beyond the on / off switch (`brand_modules.config`, e.g. repo path or IG account, comes with each module's spec); Telegram (out of MVP); admin view of other owners' brands (010).
+
+## Data
+- Migration `..._scout_schedule_per_brand.sql`: `unique (brand_id)` on `scout_schedules` (one schedule per brand in MVP), check that `cron` is not blank.
+- `sources` JSON shape (zod in `src/features/brands/schemas.ts`, reused by 004): `{ rss: string[] (http/https URLs), subreddits: string[] (name without r/), queries: string[] }`, each list ≤ 20 items, at least one source in total when the schedule is active.
+- Cadence presets stored as cron (UTC): manual only (schedule `active = false`), daily 07:00, every 12 h, every 6 h.
+- No new env vars.
+
+## Slices
+
+### [ ] 1. Schedule constraint + data layer
+- **Build:** migration above; regenerate types. `src/features/brands/schemas.ts` (brand form, sources, cadence presets ↔ cron). `src/lib/db/brands.ts`: `listBrands()` (with enabled module count and schedule summary), `getBrand(id)` (with modules and schedule), `createBrand` (adds all modules off + an inactive schedule in one go), `updateBrand`, `deleteBrand`, `setModuleEnabled`, `saveSchedule`; results as `ok | not_configured | not_found | error` unions; cookie-bound client so RLS applies, filtered by `owner_id`. Local DB tests: owner CRUD, other owner can't read or write, second schedule for a brand fails.
+- **Files:** `supabase/migrations/*`, `src/lib/supabase/database.types.ts`, `src/features/brands/schemas.ts`, `src/lib/db/brands.ts`, `src/lib/db/brands.test.ts`
+- **Agent:** backend
+- **Accept:**
+  - [ ] `supabase db reset` applies cleanly; types regenerated
+  - [ ] schema tests: invalid URL, `r/` prefix, empty active schedule and over-long lists are rejected with readable messages
+  - [ ] local DB tests pass, skipped when the DB is down
+
+### [ ] 2. Brands list
+- **Build:** `/brands` reads `listBrands()`: card per brand with name, languages, enabled modules, schedule ("Daily 07:00 UTC · 6 sources" / "Manual only"), link to edit; "Add brand" button. States: loading skeleton, empty (next action: add brand), error with retry, not configured, long names / prompts truncated.
+- **Files:** `src/app/(dashboard)/brands/*`, `src/features/brands/*`
+- **Agent:** designer
+- **Accept:**
+  - [ ] with the local DB and `db:owner`, both seed brands show with their summary
+  - [ ] every state designed; 375px and 1280px, light and dark
+
+### [ ] 3. Create and edit a brand
+- **Build:** `/brands/new` and `/brands/[id]`: name, niche prompt, voice prompt, languages (EN / UK checkboxes, at least one); server actions validated with the shared zod schema; field errors inline, result announced; delete with a confirm step (warns that topics and drafts of the brand go too). `not-found` for a missing or foreign id.
+- **Files:** `src/app/(dashboard)/brands/new/*`, `src/app/(dashboard)/brands/[id]/*`, `src/features/brands/*`
+- **Agent:** designer (actions by backend if needed)
+- **Accept:**
+  - [ ] create → appears in the list with all modules off and schedule "Manual only"; edit saves; delete removes it
+  - [ ] invalid input shows field errors and keeps the values; labels on all inputs; 44px targets
+
+### [ ] 4. Modules and schedule on the brand page
+- **Build:** on `/brands/[id]`: modules section (switch per module with one-line description from product.md; modules not built yet are shown but disabled with "Coming later"); schedule section: cadence preset select, three source lists (add / remove rows, paste many lines at once), active switch, save. Validation from the shared schema.
+- **Files:** `src/app/(dashboard)/brands/[id]/*`, `src/features/brands/*`
+- **Agent:** designer
+- **Accept:**
+  - [ ] toggling a module writes `brand_modules.enabled`; saving the schedule writes `cron`, `sources`, `active`
+  - [ ] invalid sources show which row is wrong; every state designed; 375px, light and dark
+
+### [ ] 5. Real prompts for the seed brands
+- **Build:** replace the placeholder niche / voice prompts in `SEED_BRANDS` with the agreed ones and default sources per brand (inactive schedule); `db:owner` fills schedules for existing brands without overwriting prompts already edited.
+- **Files:** `src/lib/db/owner.ts`, `src/lib/db/owner.test.ts`, `docs/setup.md`
+- **Agent:** backend · **Model:** haiku
+- **Accept:**
+  - [ ] fresh `db:owner` creates both brands with real prompts and an inactive schedule with sources; re-run changes nothing
+
+## External needs
+- None for local work. The new migration goes into [setup.md](../setup.md) "Migrations to apply".
+
+## Open questions
+- **Decided 2026-12-22:** Telegram is out of MVP (spec 005 moves to a later phase); the scout writes to the dashboard Topics inbox (006), 007 depends only on 006. `telegram_links` stays unused.
+- **Decided 2026-12-22:** one schedule per brand; cadence presets stored as UTC cron (manual only, daily 07:00, every 12 h, every 6 h); sources = RSS URLs, subreddits, search queries, ≤ 20 each. No custom cron in MVP.
+- **Decided 2026-12-22:** all six modules are listed with switches; modules not built yet are disabled with "Coming later" (in MVP: all of them until 007 ships `blog_writer`).
+- **Decided 2026-12-22:** the agent writes the real Calmisu / Freelancer IG prompts and default sources (no medical claims); the owner edits them in the UI.
+- How 004 runs schedules (one Trigger.dev dispatcher task reading `scout_schedules` vs syncing imperative schedules). (Recommended: dispatcher every 15 min, decided in 004.)
+
+## Log
+| Date | Slice | Result | Notes / files |
+| --- | --- | --- | --- |

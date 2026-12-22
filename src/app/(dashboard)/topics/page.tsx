@@ -13,7 +13,7 @@ const TopicsPage = () => (
     <EmptyState
       icon={LightbulbIcon}
       title="No topics yet"
-      description="The scout will post here after its first run. You also get the top picks in Telegram."
+      description="The scout will post here after its first run."
       action={
         <Button asChild variant="outline">
           <Link href="/brands">Set up a brand</Link>
