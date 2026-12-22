@@ -34,13 +34,13 @@ The owner can set up what the scout looks for, per brand, from the dashboard (on
   - [x] with the local DB and `db:owner`, both seed brands show with their summary
   - [x] every state designed; 375px and 1280px, light and dark
 
-### [ ] 3. Create and edit a brand
+### [x] 3. Create and edit a brand
 - **Build:** `/brands/new` and `/brands/[id]`: name, niche prompt, voice prompt, languages (EN / UK checkboxes, at least one); server actions validated with the shared zod schema; field errors inline, result announced; delete with a confirm step (warns that topics and drafts of the brand go too). `not-found` for a missing or foreign id.
 - **Files:** `src/app/(dashboard)/brands/new/*`, `src/app/(dashboard)/brands/[id]/*`, `src/features/brands/*`
 - **Agent:** designer (actions by backend if needed)
 - **Accept:**
-  - [ ] create → appears in the list with all modules off and schedule "Manual only"; edit saves; delete removes it
-  - [ ] invalid input shows field errors and keeps the values; labels on all inputs; 44px targets
+  - [x] create → appears in the list with all modules off and schedule "Manual only"; edit saves; delete removes it
+  - [x] invalid input shows field errors and keeps the values; labels on all inputs; 44px targets
 
 ### [ ] 4. Modules and schedule on the brand page
 - **Build:** on `/brands/[id]`: modules section (switch per module with one-line description from product.md; modules not built yet are shown but disabled with "Coming later"); schedule section: cadence preset select, three source lists (add / remove rows, paste many lines at once), active switch, save. Validation from the shared schema.
@@ -67,6 +67,8 @@ The owner can set up what the scout looks for, per brand, from the dashboard (on
 - **Decided 2026-12-22:** the agent writes the real Calmisu / Freelancer IG prompts and default sources (no medical claims); the owner edits them in the UI.
 - `create_brand()` SQL function (security invoker) shipped as its own migration next to the constraint one; both are new and unapplied anywhere but local. (Noted.)
 - Short module labels on cards ("Deep research", "Blog", "Instagram", "Images", "Video", "Threads"); reused in slice 4. A non-preset active cron reads "Custom schedule". (Defaults kept.)
+- Brand page tab title is a static "Brand" (the name would need a DB read in metadata). (Recommended: fine for MVP.)
+- Dashboard navs read `usePathname()` inside `<Suspense>` (fallback: nothing active) so routes with dynamic params prerender under cacheComponents; `drafts/[id]` gets this for free. (Noted.)
 - How 004 runs schedules (one Trigger.dev dispatcher task reading `scout_schedules` vs syncing imperative schedules). (Recommended: dispatcher every 15 min, decided in 004.)
 
 ## Log
@@ -75,3 +77,4 @@ The owner can set up what the scout looks for, per brand, from the dashboard (on
 | 2026-12-22 | 1 | done | Migrations `20261222140000_scout_schedule_per_brand.sql` (unique `brand_id`, non-blank cron, drops the redundant index) and `20261222140100_create_brand_function.sql` (`create_brand()`, security invoker: brand + 6 modules off + inactive empty schedule in one transaction). `schemas.ts`: brand form, sources (paths like `sources.rss.2` for row errors), presets; manual = `active = false` with placeholder cron `0 7 * * *`. `src/lib/db/brands.ts`: list / get / create / update / delete / module toggle / save schedule, `...For(client, …)` cores for tests. Tests 182/182 with DB up (brands DB suite skips when down). setup.md lists all 4 migrations; data-model.md notes the schedule shape. |
 | 2026-12-22 | 5 | done | Done before 2–4 so the UI has real data. `SEED_BRANDS`: real Calmisu / Freelancer IG niche and voice prompts + default sources (3 RSS, 3 subreddits, 2 queries each); `ensureSchedule` adds an inactive schedule only when missing (`SEED_SCHEDULE_CRON` = `MANUAL_PLACEHOLDER_CRON`, checked by a test); `scheduleAdded` in the result and script output. Re-run changes nothing. Tests 187/187. Local owner for UI checks: `owner@example.test`. Files: `owner.ts`, `owner.test.ts`, `scripts/db-owner.ts`, `setup.md`. |
 | 2026-12-22 | 2 | done | `/brands`: card per brand (whole card links to `/brands/<id>`; name and niche clamped, `wrap-anywhere`), EN / UK badges, schedule line, module badges or "No modules on", count + Add brand; loading / empty / error with retry / not configured; `loading.tsx`, `error.tsx`; `format.ts` (+ tests). Checked signed in as the seed owner (both brands, "Manual only · 8 sources") and long values on a temporary preview route, 375 / 1280, light / dark. No-env prod run 404s on the `/brands/new` prefetch until slice 3. Tests 191/191. |
+| 2026-12-22 | 3 | done | `/brands/new`, `/brands/[id]` (+ loading, error, not-found): name, niche, voice (optional), languages fieldset; server actions `createBrandAction` (→ `/brands/<id>?created=1`, one-time notice), `updateBrandAction` (saves in place, `role="status"`), `deleteBrandAction` (inline confirm, focus managed, → `/brands?deleted=1`); field errors from the shared schema, values kept, focus to first bad field. shadcn `textarea`. Shared nav split into `*-nav-list.tsx` + Suspense in the layout (needed for dynamic-param prerender). No env: form disabled / "can't be loaded" notice. Tests 195/195. |

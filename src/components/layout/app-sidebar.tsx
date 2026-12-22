@@ -1,5 +1,7 @@
+import { Suspense } from "react";
 import { BrandMark } from "@/components/layout/brand-mark";
 import { SidebarNav } from "@/components/layout/sidebar-nav";
+import { SidebarNavList } from "@/components/layout/sidebar-nav-list";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { AccountBoundary } from "@/features/auth/account-boundary";
 import { SidebarAccount } from "@/features/auth/sidebar-account";
@@ -10,7 +12,9 @@ export const AppSidebar = () => (
     <div className="px-1">
       <BrandMark />
     </div>
-    <SidebarNav />
+    <Suspense fallback={<SidebarNavList pathname={null} />}>
+      <SidebarNav />
+    </Suspense>
     <div className="mt-auto flex flex-col gap-2">
       <AccountBoundary fallback={<SidebarAccountSkeleton />}>
         <SidebarAccount />

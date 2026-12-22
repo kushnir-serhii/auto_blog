@@ -1,6 +1,8 @@
+import { Suspense } from "react";
 import type { ReactNode } from "react";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { BottomNav } from "@/components/layout/bottom-nav";
+import { BottomNavList } from "@/components/layout/bottom-nav-list";
 import { MobileHeader } from "@/components/layout/mobile-header";
 import { DashboardGuard } from "@/features/auth/dashboard-guard";
 
@@ -26,7 +28,9 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => (
         <DashboardGuard>{children}</DashboardGuard>
       </main>
     </div>
-    <BottomNav />
+    <Suspense fallback={<BottomNavList pathname={null} />}>
+      <BottomNav />
+    </Suspense>
   </div>
 );
 

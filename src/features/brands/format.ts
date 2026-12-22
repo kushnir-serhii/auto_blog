@@ -29,4 +29,7 @@ export const formatScheduleLine = (schedule: ScheduleSummary | null): string => 
   return `${cadence} · ${formatSourceCount(schedule.sourceCount)}`;
 };
 
-export const brandHref = (id: string): string => `/brands/${id}`;
+export const BRANDS_PATH = "/brands";
+export const NEW_BRAND_PATH = "/brands/new";
+
+export const brandHref = (id: string): string => `${BRANDS_PATH}/${id}`;
