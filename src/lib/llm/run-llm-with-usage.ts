@@ -1,0 +1,24 @@
+import { callLlm, type CallLlmInput, type CallLlmResult } from "@/lib/llm/client";
+import { llmCostUsd } from "@/lib/usage/cost";
+import { recordUsage } from "@/lib/usage/record-usage";
+
+// The only LLM entry point for features and Trigger.dev tasks: one call → one usage event.
+// Fixture calls are recorded too (cost computed normally, units.mode = "fixture").
+
+export type RunLlmInput<T> = CallLlmInput<T> & { jobId: string };
+export type RunLlmResult<T> = CallLlmResult<T> & { costUsd: number };
+
+export const runLlmWithUsage = async <T>({ jobId, ...input }: RunLlmInput<T>): Promise<RunLlmResult<T>> => {
+  const result = await callLlm(input);
+  const costUsd = llmCostUsd({ model: result.model, ...result.usage });
+
+  await recordUsage({
+    jobId,
+    provider: "anthropic",
+    model: result.model,
+    units: { ...result.usage, task: input.task, mode: result.mode },
+    costUsd,
+  });
+
+  return { ...result, costUsd };
+};

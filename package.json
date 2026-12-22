@@ -11,11 +11,15 @@
     "test": "vitest run",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
-    "db:types": "supabase gen types typescript --local > src/lib/supabase/database.types.ts"
+    "db:types": "supabase gen types typescript --local > src/lib/supabase/database.types.ts",
+    "trigger:dev": "pnpm dlx trigger.dev@4.9.10 dev",
+    "trigger:deploy": "pnpm dlx trigger.dev@4.9.10 deploy"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.24.0",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.121.0",
+    "@trigger.dev/sdk": "4.9.10",
     "class-variance-authority": "0.7.1",
     "cn": "0.5.2",
     "geist": "1.10.0",
