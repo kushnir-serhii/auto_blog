@@ -12,5 +12,12 @@ Everything the owner connects by hand: accounts, keys, migrations. Agents add a 
 | Telegram bot | 005 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` | create via @BotFather |
 | Vercel | deploy | — | Hobby while single-user |
 
+## Local Supabase (Docker)
+1. Start Docker Desktop (its data lives on `D:\Docker\DockerDesktopWSL`).
+2. `pnpm db:start`, then copy the API URL (`http://127.0.0.1:54321`), the anon key and the service role key from its output into `.env.local`.
+3. `pnpm db:types` after every migration; `pnpm db:stop` when done (the volume stays).
+- Only one local Supabase can hold the default ports: stop another one with `supabase stop --project-id <id>`. Studio is on 54323, Mailpit on 54324.
+- The CLI is pinned at 2.98.2 (newer versions crash pnpm on Windows); ignore its "new version" notice.
+
 ## Migrations to apply
 None yet.

@@ -32,14 +32,14 @@ None. `supabase/` initialized (config + empty migrations). Env vars listed in `.
   - [x] shell and `/design` render at 375px and 1280px without horizontal scroll; touch targets ≥ 44px
   - [x] light and dark meet WCAG AA; theme toggle has no flash
 
-### [ ] 3. Supabase clients
+### [x] 3. Supabase clients
 - **Build:** `@supabase/ssr` clients `server.ts`, `client.ts`, `admin.ts` (`server-only`); session refresh in `src/proxy.ts` for dashboard routes; `supabase` CLI as devDependency; `supabase init`; `db:types` script generating `database.types.ts` from the local Supabase (Docker Desktop, data on disk D: `D:\Docker\DockerDesktopWSL`); generate once now from the empty schema. With empty env everything imports fine and pages render.
 - **Files:** `src/lib/supabase/*`, `src/proxy.ts`, `supabase/config.toml`, `package.json`
 - **Agent:** backend
 - **Accept:**
-  - [ ] importing `admin.ts` from a client component fails the build
-  - [ ] build green and `/` renders with empty env
-  - [ ] no command run against a remote Supabase
+  - [x] importing `admin.ts` from a client component fails the build
+  - [x] build green and `/` renders with empty env
+  - [x] no command run against a remote Supabase
 
 ### [ ] 4. Trigger.dev + client pattern with usage logging
 - **Build:** `@trigger.dev/sdk` v4, `trigger.config.ts` (dirs `src/trigger`), scripts `trigger:dev` / `trigger:deploy` (for the user only, never run by agents). `src/lib/llm/`: `models.ts` (Haiku / Sonnet ids), `client.ts` wrapping `@anthropic-ai/sdk` with timeout and **fixture mode** (no key → canned JSON from `fixtures/`), returning output + token usage. `src/lib/usage/`: `prices.ts` (from [coins-and-costs.md](../coins-and-costs.md)), `cost.ts` (usage → `cost_usd`), `record-usage.ts` interface with an in-memory sink until 002 adds the table. Example task `src/trigger/example/ping-llm.ts` that calls the LLM client and records usage.
@@ -70,9 +70,13 @@ None. `supabase/` initialized (config + empty migrations). Env vars listed in `.
 - **Decided 2026-12-22:** agents rewritten for auto_blog; real-estate references removed from the repo. First commit (docs + `.claude/` without `settings.local.json`) goes on `spec/001-scaffold`; `main` stays empty until the user merges.
 
 - Theme toggle is light/dark only; once picked there is no way back to "follow system". Light / Dark / System control later? (Recommended: yes, small follow-up in 003.)
+- Local Supabase ports: the default 54321/54322 clash with doc-spread's local Supabase when both run. Move this project to 553xx permanently? (Recommended: yes, and update the `.env.example` hint.)
+- `supabase` CLI pinned at 2.98.2: 3.7.0 and 2.122.1 crash pnpm 10.28.2 with a heap OOM on Windows. Retry an upgrade later.
+- Invalid Supabase env makes the proxy throw (500 on dashboard routes) so a misconfiguration is loud. Keep? (Recommended: yes.)
 
 ## Log
 | Date | Slice | Result | Notes / files |
 | --- | --- | --- | --- |
 | 2026-12-22 | 1 | done | next 16.5.3, react 19.3.1, typescript 5.9.3, tailwindcss 4.3.5, eslint 10.17.0, vitest 5.1.2, zod 4.6.7, pnpm 10.28.2. `vitest.config.mts` (ESM; Vite resolves `@/` from tsconfig, no plugin). `cacheComponents` + `partialPrefetching` kept from the template. No `next/font/google` yet (fonts in slice 2). `AGENTS.md` from `next dev` committed. Files: `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.json`, `eslint.config.mjs`, `next.config.ts`, `vitest.config.mts`, `src/app/*`, `src/lib/env.ts` (+ test), `.env.example`, `.gitignore` |
 | 2026-12-22 | 2 | done; 375px pending UI check (step 8) | Geist Sans/Mono (`geist` 1.10.0, local font files, no build network). Accent calm teal (oklch hue 195). shadcn 4.24.1 (`radix` base, `nova` preset), `cn` 0.5.2 (shadcn-ui/cn, replaces clsx + tailwind-merge), radix-ui 1.9.1, cva 0.7.1, lucide-react 1.95.0, tw-animate-css 1.5.0. shadcn button/input sizes raised to 44px. Sidebar on desktop, bottom bar on mobile; `/` → `/topics`; theme via head script + `auto-blog-theme` localStorage. AA ratios all ≥ 4.5 text / ≥ 3 UI (lowest: input border 3.47 dark). Fix: `tsconfig` excludes `.next/dev/types/validator.ts` (Next writes unused imports that break `noUnusedLocals`; `next dev` re-adds the include). Files: `components.json`, `globals.css`, `layout.tsx`, `(dashboard)/**`, `design/page.tsx`, `components/layout/*`, `components/ui/*`, `components/empty-state.tsx`, `lib/theme.ts`, `lib/utils.ts`, `tsconfig.json` |
+| 2026-12-22 | 3 | done | @supabase/supabase-js 2.121.0, @supabase/ssr 0.12.7, server-only 0.0.1, supabase CLI 2.98.2 (dev; `onlyBuiltDependencies: supabase` in `pnpm-workspace.yaml` for its binary download). Async factories return null with empty env; server client checks env before `cookies()` so routes stay static. `src/proxy.ts` (matcher: dashboard routes) → `update-session.ts`. Types generated from the local empty schema (ports moved to 553xx for one run because doc-spread held the defaults). Leak test: `'server-only' cannot be imported from a Client Component module`. curl: `/` 307 → `/topics` 200; all routes static. Files: `src/lib/supabase/*`, `src/proxy.ts`, `supabase/*`, `package.json`, `pnpm-workspace.yaml`, `.gitignore`, `eslint.config.mjs` |
