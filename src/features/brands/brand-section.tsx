@@ -7,7 +7,7 @@ type BrandSectionProps = {
   children: ReactNode;
 };
 
-// One block of the brand page (Details now; Modules and Schedule in slice 4).
+// One block of the brand page: Details, Scout schedule, Modules.
 export const BrandSection = ({ id, title, description, children }: BrandSectionProps) => (
   <section
     aria-labelledby={id}

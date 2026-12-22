@@ -11,8 +11,19 @@ import {
 } from "@/features/brands/brand-form-state";
 import type { BrandFormState, BrandFormValues } from "@/features/brands/brand-form-state";
 import { BRANDS_PATH, brandHref } from "@/features/brands/format";
-import type { BrandResult } from "@/lib/db/brands";
-import { createBrand, deleteBrand, updateBrand } from "@/lib/db/brands";
+import { checkModuleToggle, toModuleToggleState } from "@/features/brands/module-toggle-state";
+import type { ModuleToggleState } from "@/features/brands/module-toggle-state";
+import {
+  SCHEDULE_NEEDS_FIXING,
+  hasScheduleErrors,
+  readScheduleFormData,
+  scheduleToFormValues,
+  toScheduleErrors,
+} from "@/features/brands/schedule-form-state";
+import type { ScheduleFormState } from "@/features/brands/schedule-form-state";
+import { scheduleFormSchema, toFieldIssues } from "@/features/brands/schemas";
+import type { BrandResult, ModuleKey } from "@/lib/db/brands";
+import { createBrand, deleteBrand, saveSchedule, setModuleEnabled, updateBrand } from "@/lib/db/brands";
 
 // Brand form actions (003 slice 3). Validation happens in the data layer with the shared brandFormSchema;
 // these map its results to form state and handle revalidate / redirect.
@@ -84,4 +95,55 @@ export const deleteBrandAction = async (id: string): Promise<DeleteBrandState> =
   revalidatePath(BRANDS_PATH);
   revalidatePath(brandHref(id));
   redirect(`${BRANDS_PATH}?deleted=1`);
+};
+
+const revalidateBrand = (id: string): void => {
+  revalidatePath(BRANDS_PATH);
+  revalidatePath(brandHref(id));
+};
+
+// Bound to the brand id and module on the page; called from the module switch. Modules that aren't
+// built yet (AVAILABLE_MODULES) are refused here too, not only disabled in the UI.
+export const setModuleEnabledAction = async (
+  brandId: string,
+  module: ModuleKey,
+  enabled: boolean,
+): Promise<ModuleToggleState> => {
+  const blocked = checkModuleToggle(module);
+  if (blocked) return blocked;
+  const state = toModuleToggleState(await setModuleEnabled(brandId, module, enabled));
+  if (state.status === "saved") revalidateBrand(brandId);
+  return state;
+};
+
+// Bound to the brand id; upserts the brand's one schedule (creates it for brands seeded before 003).
+// Validated with the shared schema here for row errors, and again in the data layer.
+export const saveScheduleAction = async (
+  brandId: string,
+  _previous: ScheduleFormState,
+  formData: FormData,
+): Promise<ScheduleFormState> => {
+  const parsed = scheduleFormSchema.safeParse(readScheduleFormData(formData));
+  if (!parsed.success) {
+    const errors = toScheduleErrors(toFieldIssues(parsed.error));
+    return { status: "error", message: hasScheduleErrors(errors) ? SCHEDULE_NEEDS_FIXING : (parsed.error.issues[0]?.message ?? SCHEDULE_NEEDS_FIXING), errors };
+  }
+  const result = await saveSchedule(brandId, parsed.data);
+  switch (result.status) {
+    case "ok":
+      revalidateBrand(brandId);
+      return { status: "saved", values: scheduleToFormValues(result.schedule) };
+    case "not_configured":
+      return { status: "error", message: NOT_CONFIGURED, errors: toScheduleErrors([]) };
+    case "not_found":
+      return { status: "error", message: NOT_FOUND, errors: toScheduleErrors([]) };
+    case "error": {
+      const errors = toScheduleErrors(result.issues ?? []);
+      return { status: "error", message: hasScheduleErrors(errors) ? SCHEDULE_NEEDS_FIXING : result.message, errors };
+    }
+    default: {
+      const unreachable: never = result;
+      return unreachable;
+    }
+  }
 };

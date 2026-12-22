@@ -2,6 +2,8 @@ import { deleteBrandAction, updateBrandAction } from "@/features/brands/actions"
 import { BrandDelete } from "@/features/brands/brand-delete";
 import { BrandFlashNotice } from "@/features/brands/brand-flash-notice";
 import { BrandForm } from "@/features/brands/brand-form";
+import { BrandModulesSection } from "@/features/brands/brand-modules-section";
+import { BrandScheduleSection } from "@/features/brands/brand-schedule-section";
 import { brandToFormValues } from "@/features/brands/brand-form-state";
 import { BrandPageHeader } from "@/features/brands/brand-page-header";
 import { BrandSection } from "@/features/brands/brand-section";
@@ -15,7 +17,7 @@ type BrandDetailProps = {
 
 export const BrandDetail = ({ brand, created }: BrandDetailProps) => (
   <>
-    <BrandPageHeader title={brand.name} description="Prompts and languages the scout uses for this brand." />
+    <BrandPageHeader title={brand.name} description="Prompts, languages, modules and the scout schedule for this brand." />
     {created ? (
       <BrandFlashNotice
         title="Brand created."
@@ -30,7 +32,8 @@ export const BrandDetail = ({ brand, created }: BrandDetailProps) => (
         initialValues={brandToFormValues(brand)}
       />
     </BrandSection>
-    {/* Slice 4 adds the Modules and Schedule sections here (BrandSection each), above Delete. */}
+    <BrandScheduleSection brandId={brand.id} schedule={brand.schedule} />
+    <BrandModulesSection brandId={brand.id} modules={brand.modules} />
     <BrandDelete brandName={brand.name} action={deleteBrandAction.bind(null, brand.id)} />
   </>
 );

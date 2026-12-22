@@ -1,14 +1,15 @@
 import { CircleAlertIcon, CircleCheckIcon } from "lucide-react";
-import type { BrandFormState } from "@/features/brands/brand-form-state";
 
 type BrandFormResultProps = {
-  state: BrandFormState;
+  // Any form state with idle / saved / error (brand details, schedule).
+  state: { status: "idle" } | { status: "saved" } | { status: "error"; message: string };
   // A stale result hides while the next submit is in flight.
   pending: boolean;
+  savedMessage?: string;
 };
 
 // Form-level result. Both live regions stay mounted so screen readers announce changes.
-export const BrandFormResult = ({ state, pending }: BrandFormResultProps) => (
+export const BrandFormResult = ({ state, pending, savedMessage = "Changes saved." }: BrandFormResultProps) => (
   <>
     <div role="alert" className="empty:hidden">
       {state.status === "error" && !pending ? (
@@ -22,7 +23,7 @@ export const BrandFormResult = ({ state, pending }: BrandFormResultProps) => (
       {state.status === "saved" && !pending ? (
         <p className="flex items-center gap-2 text-sm text-accent-foreground">
           <CircleCheckIcon aria-hidden className="size-4 shrink-0" />
-          <span>Changes saved.</span>
+          <span>{savedMessage}</span>
         </p>
       ) : null}
     </div>
