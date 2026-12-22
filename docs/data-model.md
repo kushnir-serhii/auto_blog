@@ -101,4 +101,12 @@ create table telegram_links (
 );
 ```
 
+Applied in `supabase/migrations/20261222120000_core_schema.sql` (spec 002) with these changes to the draft above:
+- every table has `created_at timestamptz not null default now()` (`telegram_links` keeps `linked_at`);
+- `not null`: `brand_id` on child tables, `drafts.topic_id`, `topics.status`, `topics.sources` (default `'[]'`), `scout_schedules.active`, `brand_modules.config`, `drafts.media`, `drafts.status`, `brands.languages`;
+- checks: `topics.status` in (new, saved, skipped, used), `drafts.channel` in (blog, instagram), `brands.name` not blank;
+- `drafts (topic_id, brand_id)` → `topics (id, brand_id)` on delete cascade, so a draft's topic belongs to its brand;
+- `profiles.id` → `auth.users` and every `owner_id` → `profiles` on delete cascade; a profile row is created by trigger on sign-up;
+- helpers `current_app_role()`, `is_admin()`; `topics.embedding` comes in spec 004.
+
 RLS: users see only rows where `owner_id = auth.uid()` (via brand); `admin`/`super_admin` see all.

@@ -34,16 +34,285 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      brand_modules: {
+        Row: {
+          brand_id: string
+          config: Json
+          created_at: string
+          enabled: boolean
+          module: Database["public"]["Enums"]["module_key"]
+        }
+        Insert: {
+          brand_id: string
+          config?: Json
+          created_at?: string
+          enabled?: boolean
+          module: Database["public"]["Enums"]["module_key"]
+        }
+        Update: {
+          brand_id?: string
+          config?: Json
+          created_at?: string
+          enabled?: boolean
+          module?: Database["public"]["Enums"]["module_key"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "brand_modules_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "brands"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      brands: {
+        Row: {
+          created_at: string
+          id: string
+          languages: string[]
+          name: string
+          niche_prompt: string
+          owner_id: string
+          voice_prompt: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          languages?: string[]
+          name: string
+          niche_prompt: string
+          owner_id: string
+          voice_prompt?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          languages?: string[]
+          name?: string
+          niche_prompt?: string
+          owner_id?: string
+          voice_prompt?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "brands_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      drafts: {
+        Row: {
+          brand_id: string
+          channel: string
+          content: Json
+          created_at: string
+          id: string
+          media: Json
+          published_ref: string | null
+          status: Database["public"]["Enums"]["draft_status"]
+          topic_id: string
+        }
+        Insert: {
+          brand_id: string
+          channel: string
+          content: Json
+          created_at?: string
+          id?: string
+          media?: Json
+          published_ref?: string | null
+          status?: Database["public"]["Enums"]["draft_status"]
+          topic_id: string
+        }
+        Update: {
+          brand_id?: string
+          channel?: string
+          content?: Json
+          created_at?: string
+          id?: string
+          media?: Json
+          published_ref?: string | null
+          status?: Database["public"]["Enums"]["draft_status"]
+          topic_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "drafts_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "brands"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "drafts_topic_id_brand_id_fkey"
+            columns: ["topic_id", "brand_id"]
+            isOneToOne: false
+            referencedRelation: "topics"
+            referencedColumns: ["id", "brand_id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          display_name: string | null
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+        }
+        Insert: {
+          created_at?: string
+          display_name?: string | null
+          id: string
+          role?: Database["public"]["Enums"]["app_role"]
+        }
+        Update: {
+          created_at?: string
+          display_name?: string | null
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+        }
+        Relationships: []
+      }
+      scout_schedules: {
+        Row: {
+          active: boolean
+          brand_id: string
+          created_at: string
+          cron: string
+          id: string
+          sources: Json
+        }
+        Insert: {
+          active?: boolean
+          brand_id: string
+          created_at?: string
+          cron: string
+          id?: string
+          sources: Json
+        }
+        Update: {
+          active?: boolean
+          brand_id?: string
+          created_at?: string
+          cron?: string
+          id?: string
+          sources?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scout_schedules_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "brands"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      telegram_links: {
+        Row: {
+          chat_id: number
+          linked_at: string
+          owner_id: string
+        }
+        Insert: {
+          chat_id: number
+          linked_at?: string
+          owner_id: string
+        }
+        Update: {
+          chat_id?: number
+          linked_at?: string
+          owner_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "telegram_links_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      topics: {
+        Row: {
+          angle: string | null
+          brand_id: string
+          created_at: string
+          id: string
+          score: number | null
+          sources: Json
+          status: string
+          title: string
+        }
+        Insert: {
+          angle?: string | null
+          brand_id: string
+          created_at?: string
+          id?: string
+          score?: number | null
+          sources?: Json
+          status?: string
+          title: string
+        }
+        Update: {
+          angle?: string | null
+          brand_id?: string
+          created_at?: string
+          id?: string
+          score?: number | null
+          sources?: Json
+          status?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "topics_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "brands"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      current_app_role: {
+        Args: never
+        Returns: Database["public"]["Enums"]["app_role"]
+      }
+      is_admin: { Args: never; Returns: boolean }
+      rls_status: {
+        Args: never
+        Returns: {
+          rls_enabled: boolean
+          table_name: string
+        }[]
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "super_admin" | "admin" | "user"
+      draft_status:
+        | "generating"
+        | "pending_review"
+        | "approved"
+        | "rejected"
+        | "published"
+        | "failed"
+      ledger_kind: "topup" | "hold" | "charge" | "refund" | "release" | "grant"
+      module_key:
+        | "deep_research"
+        | "blog_writer"
+        | "ig_post"
+        | "image_gen"
+        | "video_gen"
+        | "threads_post"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -173,7 +442,26 @@ export const Constants = {
     Enums: {},
   },
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["super_admin", "admin", "user"],
+      draft_status: [
+        "generating",
+        "pending_review",
+        "approved",
+        "rejected",
+        "published",
+        "failed",
+      ],
+      ledger_kind: ["topup", "hold", "charge", "refund", "release", "grant"],
+      module_key: [
+        "deep_research",
+        "blog_writer",
+        "ig_post",
+        "image_gen",
+        "video_gen",
+        "threads_post",
+      ],
+    },
   },
 } as const
 

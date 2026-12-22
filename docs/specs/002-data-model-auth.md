@@ -1,6 +1,6 @@
 # 002 — Data model + auth
 
-**Status:** ready · **Depends on:** 001 · **Route(s):** `/login`, `/auth/callback`, `/usage`, dashboard routes
+**Status:** in-progress · **Depends on:** 001 · **Route(s):** `/login`, `/auth/callback`, `/usage`, dashboard routes
 
 ## Goal
 The owner can sign in to the dashboard and every later spec has real tables to write to. All tables from [data-model.md](../data-model.md) exist locally with RLS, so the app is multi-tenant ready from day one while only the owner (`super_admin`) uses it. Paid calls stop going to memory: every LLM call writes a `usage_events` row tied to a `jobs` row, coins move only through append-only `coin_ledger` functions, and the Usage page shows the real numbers. Specs 003 (brands UI), 004 (scout job) and 005 (Telegram) build on this.
@@ -10,20 +10,20 @@ The owner can sign in to the dashboard and every later spec has real tables to w
 - Out: brand editing UI (003), scout job and embeddings (004), Telegram linking (005), Stripe and admin panel (010), any remote Supabase project (the owner creates it; steps go into setup.md).
 
 ## Data
-- Migrations in `supabase/migrations/`: enums, `profiles` (+ trigger on `auth.users`), `brands`, `brand_modules`, `scout_schedules`, `topics`, `drafts`, `telegram_links`, `jobs`, `usage_events`, `coin_ledger` (append-only) + `coin_balances` view, helper functions `current_role()`, `is_admin()`, coin functions.
+- Migrations in `supabase/migrations/`: enums, `profiles` (+ trigger on `auth.users`), `brands`, `brand_modules`, `scout_schedules`, `topics`, `drafts`, `telegram_links`, `jobs`, `usage_events`, `coin_ledger` (append-only) + `coin_balances` view, helper functions `current_app_role()`, `is_admin()`, coin functions.
 - `supabase/seed.sql` for local only: the two brands for the owner (after `db:owner`).
 - No new env vars (Supabase vars exist since 001).
 
 ## Slices
 
-### [ ] 1. Own ports + identity and content schema
-- **Build:** move local Supabase to 553xx ports (api 55321, db 55322, studio 55323, mailpit 55324, …) and update `.env.example` / setup.md hint. Migration `..._core_schema.sql`: enums from data-model.md; `profiles` with trigger creating a `user` profile on `auth.users` insert; `current_role()` / `is_admin()` (`security definer`, stable); `create extension vector`; `brands`, `brand_modules`, `scout_schedules`, `topics` (no `embedding` column yet — 004 adds it with the provider), `drafts`, `telegram_links` as data-model.md (adjustments recorded there), with `owner_id` / `brand_id` and indexes on foreign keys. RLS on every table: owner sees and writes own rows (through `brand_id` → `brands.owner_id`), `admin` / `super_admin` read all; users can't change their own `role`. Regenerate types. RLS test harness: Vitest suite that creates two users on the local DB and checks isolation; skipped (not failed) when the local DB isn't reachable.
+### [x] 1. Own ports + identity and content schema
+- **Build:** move local Supabase to 553xx ports (api 55321, db 55322, studio 55323, mailpit 55324, …) and update `.env.example` / setup.md hint. Migration `..._core_schema.sql`: enums from data-model.md; `profiles` with trigger creating a `user` profile on `auth.users` insert; `current_app_role()` / `is_admin()` (`security definer`, stable); `create extension vector`; `brands`, `brand_modules`, `scout_schedules`, `topics` (no `embedding` column yet — 004 adds it with the provider), `drafts`, `telegram_links` as data-model.md (adjustments recorded there), with `owner_id` / `brand_id` and indexes on foreign keys. RLS on every table: owner sees and writes own rows (through `brand_id` → `brands.owner_id`), `admin` / `super_admin` read all; users can't change their own `role`. Regenerate types. RLS test harness: Vitest suite that creates two users on the local DB and checks isolation; skipped (not failed) when the local DB isn't reachable.
 - **Files:** `supabase/config.toml`, `supabase/migrations/*`, `src/lib/supabase/database.types.ts`, `src/lib/db/rls.test.ts` (+ test helpers), `.env.example`, `vitest.config.mts` (if needed)
 - **Agent:** backend
 - **Accept:**
-  - [ ] `supabase db reset` applies cleanly; every table has RLS enabled (checked by a test querying `pg_tables.rowsecurity`)
-  - [ ] user A can't read or write user B's brand, topic or draft; an admin can read both; a user can't raise their own role
-  - [ ] `pnpm test` passes with Docker stopped (RLS suite skipped) and with the local DB running (suite runs)
+  - [x] `supabase db reset` applies cleanly; every table has RLS enabled (checked by a test querying `pg_tables.rowsecurity`)
+  - [x] user A can't read or write user B's brand, topic or draft; an admin can read both; a user can't raise their own role
+  - [x] `pnpm test` passes with Docker stopped (RLS suite skipped) and with the local DB running (suite runs)
 
 ### [ ] 2. Auth: sign-in flow, guard, owner script
 - **Build:** email magic link (Supabase OTP) — server action sends the link, `src/app/auth/callback/route.ts` exchanges the code, sign-out action. `src/lib/auth/`: `getCurrentUser()`, `requireUser()`, `requireRole(role)` (server only). Dashboard layout: with Supabase configured and no session → redirect to `/login`; with Supabase not configured → render with a "Supabase not configured" notice (so dev and the UI check work without keys). Public sign-up off in `config.toml` (owner is invited / created by the script). `pnpm db:owner <email>` (local only): creates the user if missing and sets `super_admin`. Seed: Calmisu and freelancer IG brands for that owner, with placeholder niche / voice prompts and all modules off.
@@ -71,7 +71,11 @@ The owner can sign in to the dashboard and every later spec has real tables to w
 - **Decided 2026-12-22:** seed Calmisu and freelancer IG with placeholder prompts; real prompts in 003.
 - **Decided 2026-12-22:** DB tests run on the local Supabase and are skipped when it isn't reachable.
 - **Decided 2026-12-22:** task-side admin client without `server-only`, kept out of app code by ESLint.
+- Deleting a topic cascades to its drafts, including published ones. Switch to `restrict` (used topics only get `status = used`)? (Recommended: decide in 007 when publishing exists.)
+- `telegram_links.chat_id` unique? (Recommended: decide in 005.)
+- `rls_status()` (service-role only) also ships to production for the RLS test. Keep? (Recommended: yes, harmless.)
 
 ## Log
 | Date | Slice | Result | Notes / files |
 | --- | --- | --- | --- |
+| 2026-12-22 | 1 | done | Ports 553xx (api 55321, db 55322, shadow 55320, studio 55323, mailpit 55324, analytics 55327, inspector 55383). Migration `20261222120000_core_schema.sql`: `vector` ext, 4 enums, 7 tables with RLS, `handle_new_user` trigger, `current_app_role()` / `is_admin()`, `rls_status()` (service role), anon revoked, profiles: only `display_name` updatable; drafts → topics composite FK `(topic_id, brand_id)`. Tests: 60/60 with DB up, 32 passed + 28 skipped with DB down; harness refuses non-localhost URLs. Files: `supabase/config.toml`, `supabase/migrations/*`, `database.types.ts`, `src/lib/db/rls.test.ts`, `src/lib/db/test-utils/*`, `.env.example` |
