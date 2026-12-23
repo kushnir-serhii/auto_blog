@@ -110,6 +110,38 @@ describe("callLlm live mode (mocked SDK)", () => {
   });
 });
 
+describe("callLlm live mode: long calls and billed failures (007)", () => {
+  const liveMessage = (text: string) => ({
+    content: [{ type: "text", text }],
+    usage: { input_tokens: 2_000, output_tokens: 4_000 },
+  });
+
+  it("passes a per-call timeout to the SDK", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "sk-test");
+    createMock.mockResolvedValue(liveMessage(JSON.stringify({ reply: "pong", topics: [{ title: "t", score: 0.5 }] })));
+    await callLlm({ ...base, task: "article", schema: pingOutputSchema, timeoutMs: 240_000 });
+    expect(createMock).toHaveBeenCalledWith(expect.objectContaining({ model: MODELS.sonnet }), { timeout: 240_000 });
+  });
+
+  it("records usage for a live reply that fails validation, then rethrows", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "sk-test");
+    createMock.mockResolvedValueOnce(liveMessage("{ cut off"));
+    const call = runLlmWithUsage({ ...base, jobId: "job-live", ownerId: OWNER_ID, task: "article", schema: pingOutputSchema });
+    await expect(call).rejects.toMatchObject({ kind: "invalid_json", usage: { inputTokens: 2_000, outputTokens: 4_000 } });
+    const costUsd = llmCostUsd({ model: MODELS.sonnet, inputTokens: 2_000, outputTokens: 4_000 });
+    expect(getMemoryUsageSink().events).toEqual([
+      {
+        jobId: "job-live",
+        ownerId: OWNER_ID,
+        provider: "anthropic",
+        model: MODELS.sonnet,
+        units: { inputTokens: 2_000, outputTokens: 4_000, webSearches: 0, task: "article", mode: "live", failed: "invalid_json" },
+        costUsd,
+      },
+    ]);
+  });
+});
+
 describe("llmCostUsd (docs/coins-and-costs.md prices)", () => {
   it("1M in + 1M out: Haiku = $0.60, Sonnet = $12", () => {
     expect(llmCostUsd({ model: MODELS.haiku, inputTokens: 1_000_000, outputTokens: 1_000_000 })).toBe(0.6);

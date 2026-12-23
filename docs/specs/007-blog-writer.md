@@ -32,13 +32,13 @@ The owner turns a topic into a Calmisu blog article without leaving the dashboar
   - [x] DB tests for every function pass; skipped when the DB is down
   - [x] the brand page shows the Blog writer switch as available and saves its config
 
-### [ ] 2. Blog writer pipeline
+### [x] 2. Blog writer pipeline
 - **Build:** `src/features/blog/write-blog-draft.ts` (pure orchestration, testable): topic + brand (niche, voice, language, config) + optional regenerate note → hold 30 coins → Sonnet (`TASK_MODEL.article`) with a structured-JSON prompt (`src/features/blog/blog-prompt.ts`: brand voice, length by search intent — the writer classifies the topic as quick answer 800–1,100 words · explainer / how-to 1,200–1,600 (default) · complete guide 1,800–2,400, FAQ not counted; a regenerate note can ask for longer / shorter; H2 sections, practical steps, sources cited inline as links, 3–5 FAQ, no medical claims / diagnoses / cure promises, "talk to a professional" line for clinical topics, topic and note as delimited untrusted text) → zod-validated `content` (one repair retry on invalid JSON) → draft `pending_review` + topic `used` → charge actual, release the rest; failure → draft `failed` with a readable error, coins released, topic back to its previous status. Trigger.dev task `src/trigger/blog/blog-write.ts` (idempotency key = job id) and an inline path for local dev, like `startScoutRunFor`. Fixture mode (no key): a fixed valid article built from the topic. Every LLM call writes `usage_events` via `runLlmWithUsage`.
 - **Files:** `src/features/blog/*`, `src/trigger/blog/blog-write.ts`, `src/lib/llm/models.ts` (if needed), tests
 - **Agent:** backend
 - **Accept:**
-  - [ ] fixture run: a draft becomes `pending_review` with schema-valid content, the topic is `used`, `usage_events` + hold / charge / release rows are written
-  - [ ] the prompt contains the safety rules and the delimited topic / note; invalid model output → one repair, then `failed` with coins released; a second start for a topic with a live draft is refused
+  - [x] fixture run: a draft becomes `pending_review` with schema-valid content, the topic is `used`, `usage_events` + hold / charge / release rows are written
+  - [x] the prompt contains the safety rules and the delimited topic / note; invalid model output → one repair, then `failed` with coins released; a second start for a topic with a live draft is refused
 
 ### [ ] 3. "Blog draft" on topics
 - **Build:** `topicModuleActions` returns **Blog draft** for brands with `blog_writer` on; button → `startBlogDraftAction(topicId)` → status on the card (Writing… → "Draft ready · Open" link / error with Retry; polling on the Trigger.dev path, shared with `useScoutSearch` where it fits); a topic that already has a live draft shows "Open draft" instead. Saved and New tabs both show it; a `used` topic leaves the inbox lists (it's in Drafts).
@@ -80,8 +80,11 @@ The owner turns a topic into a Calmisu blog article without leaving the dashboar
 
 - **Open (slice 1):** owners can't delete drafts, and an approved draft must be unapproved before it can be rejected (recommended: keep both).
 - **Decided 2026-12-23 (slice 1, by the orchestrator):** Vitest runs with `maxWorkers: 2`: with more workers the local Supabase gateway failed random local-DB tests ("invalid response from the upstream server"; seen in 006 too); 2 workers passed 6 of 6 full runs (~14 s).
+- **Decided 2026-12-23 (slice 2, by the orchestrator):** a failed regenerate of a `pending_review` draft returns it to `pending_review` with its previous content and the error shown ("Regenerate failed: … Your previous draft is unchanged."); only a first write or a regenerate from `failed` ends `failed` with the topic restored. An owner's edit / approve / unapprove clears `error` (migration `20261223160000_drafts_clear_error.sql`). Heading checks skip fenced code blocks.
+- **Open (slice 2):** a long article plus a repair call can cost ~50 coins, more than the 30 held; the actual amount is charged (recommended: keep, revisit in 010).
 
 ## Log
 | Date | Slice | Result | Notes / files |
 | --- | --- | --- | --- |
 | 2026-12-23 | 1 | done: `drafts` + owner_id (composite key to the brand's owner), job_id, updated_at, published_at, error, topic_status_before; one live blog draft per topic; owners only approve / unapprove / edit while pending_review (trigger), reject via `reject_draft()` (topic back to Saved); `drafts.ts` / `drafts-tasks.ts`; Blog writer available with a config form on the brand page; Vitest capped at 2 workers; 445 tests green | `supabase/migrations/20261223140000_blog_writer.sql`, `src/lib/db/drafts*.ts` (+ test), `src/lib/db/brands.ts`, `src/features/blog/{config,draft-schema,draft-status}.ts`, `src/features/brands/*`, `eslint.config.mjs`, `vitest.config.mts`, docs |
+| 2026-12-23 | 2 | done: `writeBlogDraft` (job `write`, hold 30 → Sonnet JSON → cleanup + strict schema, one repair → draft `pending_review`, topic `used`, charge actual / release), failure → `failed` (or back to review with the error on a regenerate), `blog-write` Trigger.dev task + inline path, actions `startBlogDraftAction` / `regenerateBlogDraftAction` / `getBlogDraftStatusAction`, blog fixture built from the topic; billed replies that fail validation now write `usage_events`; 472 tests green | `src/features/blog/*`, `src/trigger/blog/blog-write.ts`, `src/lib/llm/{client,run-llm-with-usage}.ts`, `src/lib/llm/fixtures/blog-article.json`, `src/lib/db/drafts*.ts`, `supabase/migrations/20261223160000_drafts_clear_error.sql`, `eslint.config.mjs`, `docs/setup.md` |

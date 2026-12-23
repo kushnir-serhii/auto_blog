@@ -27,6 +27,11 @@ export type CallLlmInput<T> = {
   schema: z.ZodType<T>;
   maxTokens: number;
   fixture: LlmFixture;
+  // Fixture mode only: `{{name}}` placeholders in the fixture's strings are replaced with these values
+  // (e.g. the blog fixture is filled with the topic title), so a fixture run still reads like the input.
+  fixtureVars?: Readonly<Record<string, string>>;
+  // Overrides the default 60 s request timeout (long articles take longer to generate).
+  timeoutMs?: number;
 };
 
 export type CallLlmResult<T> = {
@@ -43,28 +48,56 @@ export class LlmOutputError extends Error {
   readonly mode: LlmMode;
   readonly model: ModelId;
   readonly issues: z.core.$ZodIssue[];
+  // Live calls only: the tokens the failed reply still cost (runLlmWithUsage logs them).
+  readonly usage: LlmUsage | null;
 
-  constructor(kind: LlmOutputErrorKind, mode: LlmMode, model: ModelId, issues: z.core.$ZodIssue[] = []) {
+  constructor(
+    kind: LlmOutputErrorKind,
+    mode: LlmMode,
+    model: ModelId,
+    issues: z.core.$ZodIssue[] = [],
+    usage: LlmUsage | null = null,
+  ) {
     super(`LLM output error (${kind}, ${mode}, ${model})`);
     this.name = "LlmOutputError";
     this.kind = kind;
     this.mode = mode;
     this.model = model;
     this.issues = issues;
+    this.usage = usage;
   }
 }
 
-const parseOutput = <T>(schema: z.ZodType<T>, value: unknown, mode: LlmMode, model: ModelId): T => {
+const parseOutput = <T>(
+  schema: z.ZodType<T>,
+  value: unknown,
+  mode: LlmMode,
+  model: ModelId,
+  usage: LlmUsage | null = null,
+): T => {
   const result = schema.safeParse(value);
-  if (!result.success) throw new LlmOutputError("schema_mismatch", mode, model, result.error.issues);
+  if (!result.success) throw new LlmOutputError("schema_mismatch", mode, model, result.error.issues, usage);
   return result.data;
+};
+
+const PLACEHOLDER = /\{\{(\w+)\}\}/g;
+
+// Replaces `{{name}}` in every string of a fixture (unknown names stay as they are).
+export const fillFixture = (value: unknown, vars: Readonly<Record<string, string>>): unknown => {
+  if (typeof value === "string") return value.replace(PLACEHOLDER, (match, name: string) => vars[name] ?? match);
+  if (Array.isArray(value)) return value.map((item) => fillFixture(item, vars));
+  if (value !== null && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, fillFixture(item, vars)]));
+  }
+  return value;
 };
 
 // Rough chars/4 token estimate so fixture runs still log plausible usage and cost.
 const estimateTokens = (text: string): number => Math.max(1, Math.ceil(text.length / 4));
 
 const callFixture = <T>(input: CallLlmInput<T>, model: ModelId): CallLlmResult<T> => {
-  const raw: unknown = LLM_FIXTURES[input.fixture];
+  const stored: unknown = LLM_FIXTURES[input.fixture];
+  const raw = input.fixtureVars ? fillFixture(stored, input.fixtureVars) : stored;
   const data = parseOutput(input.schema, raw, "fixture", model);
   return {
     data,
@@ -89,36 +122,37 @@ const getClient = (apiKey: string): Anthropic => {
 };
 
 const callLive = async <T>(input: CallLlmInput<T>, model: ModelId, apiKey: string): Promise<CallLlmResult<T>> => {
-  const message = await getClient(apiKey).messages.create({
+  const body = {
     model,
     max_tokens: input.maxTokens,
     system: input.system,
-    messages: [{ role: "user", content: input.prompt }],
+    messages: [{ role: "user" as const, content: input.prompt }],
     // zodOutputFormat keeps the keywords structured outputs accept and moves the rest (min / max,
     // lengths, maxItems) into descriptions; the full zod schema still validates the reply below.
     output_config: { format: zodOutputFormat(input.schema) },
-  });
+  };
+  const client = getClient(apiKey);
+  const message = input.timeoutMs
+    ? await client.messages.create(body, { timeout: input.timeoutMs })
+    : await client.messages.create(body);
+
+  const usage: LlmUsage = {
+    inputTokens: message.usage.input_tokens,
+    outputTokens: message.usage.output_tokens,
+    webSearches: message.usage.server_tool_use?.web_search_requests ?? 0,
+  };
 
   const text = message.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("");
-  if (!text) throw new LlmOutputError("no_text", "live", model);
+  if (!text) throw new LlmOutputError("no_text", "live", model, [], usage);
 
   let json: unknown;
   try {
     json = JSON.parse(text);
   } catch {
-    throw new LlmOutputError("invalid_json", "live", model);
+    throw new LlmOutputError("invalid_json", "live", model, [], usage);
   }
 
-  return {
-    data: parseOutput(input.schema, json, "live", model),
-    model,
-    mode: "live",
-    usage: {
-      inputTokens: message.usage.input_tokens,
-      outputTokens: message.usage.output_tokens,
-      webSearches: message.usage.server_tool_use?.web_search_requests ?? 0,
-    },
-  };
+  return { data: parseOutput(input.schema, json, "live", model, usage), model, mode: "live", usage };
 };
 
 export const callLlm = async <T>(input: CallLlmInput<T>): Promise<CallLlmResult<T>> => {

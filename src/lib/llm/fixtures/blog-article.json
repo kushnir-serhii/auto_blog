@@ -1,0 +1,23 @@
+{
+  "intent": "explainer",
+  "title": "{{topicTitle}}",
+  "description": "A calm, practical look at this topic: why it matters, what to try first and when to ask for help.",
+  "slug": "",
+  "tags": ["practical tips", "how-to"],
+  "faq": [
+    {
+      "question": "How long does it take to notice a difference?",
+      "answer": "Most people notice small changes after a week of short, regular practice. Go at your own pace and keep what helps."
+    },
+    {
+      "question": "What if this doesn't work for me?",
+      "answer": "That's normal. Try one step at a time, adjust it to your day, and drop what doesn't fit."
+    },
+    {
+      "question": "Is this a replacement for professional help?",
+      "answer": "No. It's general information. If something weighs on you for weeks, talk to a qualified professional."
+    }
+  ],
+  "quizCta": null,
+  "body": "_Sample article from fixture mode: set ANTHROPIC_API_KEY to get a real draft._\n\n{{topicAngle}}\n\n## Why this matters\n\nMost of us meet this in an ordinary week, not in a crisis. It shows up between meetings, on the way home or late in the evening, when there is little room left to think. Naming what is going on is the first step: it turns a vague feeling into something you can work with. A recent piece, [{{sourceTitle}}]({{sourceUrl}}), describes the same pattern and why small changes add up.\n\n## What to try first\n\n1. **Pause for one minute.** Put down what you are doing and notice three things you can see and two you can hear.\n2. **Write one line.** Note what happened just before you noticed the feeling. Patterns appear after a few days.\n3. **Pick one small change.** Choose the easiest step you can repeat tomorrow, not the most ambitious one.\n\n## Make it part of your day\n\nTie the new step to something you already do: the first coffee, the walk to the bus, brushing your teeth. Keep it short enough that you never skip it because you are busy. If you miss a day, start again the next one; consistency matters more than intensity.\n\n## When to ask for help\n\nThis article is general information, not medical advice. If what you feel lasts for weeks, gets in the way of work, sleep or relationships, or you feel unsafe, talk to a doctor or a qualified mental health professional.\n\n## The short version\n\nNotice it, write it down, change one small thing, and repeat. Small steps you keep beat big plans you drop."
+}

@@ -57,6 +57,7 @@ Apply in this order to the Supabase project (SQL editor, or `supabase db push` b
 | `20261223100000_topic_scout.sql` | 004 | `topics.job_id`, `topic_embeddings` (pgvector, per provider) + `match_brand_topics()`, schedule run hour / time zone / dedupe, `jobs.result` |
 | `20261223120000_one_scout_run_per_brand.sql` | 006 | one queued / running scout job per brand (partial unique index; older duplicates are marked failed first), `topics.status = 'used'` settable by the service role only (trigger) |
 | `20261223140000_blog_writer.sql` | 007 | `drafts.owner_id` / `job_id` / `updated_at` / `published_at` / `error` / `topic_status_before`, one live blog draft per topic (partial unique index), owners may only approve / unapprove / edit while in review (trigger, column grants, no insert / delete), `reject_draft()` (draft rejected + topic back to saved) |
+| `20261223160000_drafts_clear_error.sql` | 007 | an owner's edit / approve / unapprove clears `drafts.error` (the "Regenerate failed" note on a draft that kept its previous article) |
 
 ## Edge Functions to deploy
 Owner only; agents never deploy or call them.

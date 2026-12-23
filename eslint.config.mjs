@@ -40,17 +40,18 @@ const eslintConfig = defineConfig([
   // - Trigger.dev task files (`src/trigger/**`) run only in Trigger.dev; app code triggers them through
   //   `@trigger.dev/sdk` (type-only imports, e.g. `typeof scoutRun`, are fine);
   // - task-side DB modules take the service client and skip owner checks (`@/lib/db/topics`,
-  //   `@/lib/db/scout-tasks`, `@/lib/db/drafts-tasks`). `src/features/scout/**` is the exception: the scout pipeline (logic for
-  //   the `scout-run` task) and the inline dev run of Search now live there (spec 004).
+  //   `@/lib/db/scout-tasks`, `@/lib/db/drafts-tasks`). `src/features/scout/**` and `src/features/blog/**` are the exceptions: the
+  //   scout pipeline (logic for the `scout-run` task) and the inline dev run of Search now live there (spec 004), and so do the
+  //   blog writer (logic for `blog-write`) and its inline dev run (spec 007).
   {
     files: ["src/app/**", "src/components/**", "src/features/**"],
-    ignores: ["src/features/scout/**"],
+    ignores: ["src/features/scout/**", "src/features/blog/**"],
     rules: {
       "no-restricted-imports": ["error", { patterns: [SERVICE_CLIENT_PATTERN, TRIGGER_TASKS_PATTERN, TASK_DB_PATTERN] }],
     },
   },
   {
-    files: ["src/features/scout/**"],
+    files: ["src/features/scout/**", "src/features/blog/**"],
     rules: {
       "no-restricted-imports": ["error", { patterns: [SERVICE_CLIENT_PATTERN, TRIGGER_TASKS_PATTERN] }],
     },

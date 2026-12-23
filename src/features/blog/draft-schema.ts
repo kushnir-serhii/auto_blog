@@ -30,6 +30,35 @@ const H1_PATTERN = /^\s{0,3}#(?:\s|$)/m;
 // The FAQ lives in frontmatter (rendered as an accordion + FAQPage JSON-LD), never as a body section.
 const FAQ_HEADING_PATTERN = /^\s{0,3}#{1,6}\s+(?:FAQs?|Frequently asked questions)\s*#*\s*$/im;
 
+const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})/;
+
+// For each line of a Markdown text: is it inside a fenced code block (``` or ~~~, the fence lines
+// included)? A fence closes with the same character, at least as long, and nothing else on the line;
+// an unclosed fence runs to the end (CommonMark).
+export const fencedLineMask = (lines: readonly string[]): boolean[] => {
+  let open: { char: string; length: number } | null = null;
+  return lines.map((line) => {
+    if (open) {
+      const close = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(line);
+      if (close?.[1] && close[1][0] === open.char && close[1].length >= open.length) open = null;
+      return true;
+    }
+    const start = FENCE_OPEN.exec(line);
+    if (start?.[1]) {
+      open = { char: start[1][0] ?? "`", length: start[1].length };
+      return true;
+    }
+    return false;
+  });
+};
+
+// The text with every line inside a fenced code block blanked (line numbers stay the same).
+export const withoutFencedCode = (markdown: string): string => {
+  const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
+  const mask = fencedLineMask(lines);
+  return lines.map((line, index) => (mask[index] ? "" : line)).join("\n");
+};
+
 const text = (label: string, max: number) =>
   z
     .string({ error: `Enter ${label}.` })
@@ -64,9 +93,9 @@ export const draftContentSchema = z.object({
     .trim()
     .min(1, "Write the article body.")
     .max(DRAFT_BODY_MAX, `Keep the body to ${DRAFT_BODY_MAX.toLocaleString("en")} characters or fewer.`)
-    .refine((value) => !H1_PATTERN.test(value), "Remove the H1 (# …) from the body: the title is the page's H1.")
+    .refine((value) => !H1_PATTERN.test(withoutFencedCode(value)), "Remove the H1 (# …) from the body: the title is the page's H1.")
     .refine(
-      (value) => !FAQ_HEADING_PATTERN.test(value),
+      (value) => !FAQ_HEADING_PATTERN.test(withoutFencedCode(value)),
       'Remove the "FAQ" heading from the body: questions go in the FAQ list.',
     ),
   intent: z.enum(DRAFT_INTENTS, { error: "Pick the search intent." }),

@@ -5,7 +5,13 @@ import { toFieldIssues } from "@/features/brands/schemas";
 import { draftContentSchema, readDraftContent } from "@/features/blog/draft-schema";
 import type { DraftContent, DraftIntent, StoredDraftContent } from "@/features/blog/draft-schema";
 import { DRAFT_INTENTS } from "@/features/blog/draft-schema";
-import { DRAFT_MOVE_MESSAGES, DRAFT_STATUSES, OWNER_DRAFT_STATUSES, draftMoveRefusal } from "@/features/blog/draft-status";
+import {
+  DRAFT_MOVE_MESSAGES,
+  DRAFT_STATUSES,
+  LIVE_DRAFT_STATUSES,
+  OWNER_DRAFT_STATUSES,
+  draftMoveRefusal,
+} from "@/features/blog/draft-status";
 import type { DraftStatus, OwnerDraftStatus } from "@/features/blog/draft-status";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import type { BrandResult } from "@/lib/db/brands";
@@ -280,6 +286,54 @@ export const getDraftFor = (client: DbClient, ownerId: string, id: string): Prom
   });
 };
 
+// A topic as the blog writer's start sees it (007 slice 2): the owner's topic, its brand and status,
+// and the id of its live blog draft (generating / pending_review / approved), if any. The topic
+// card (slice 3) can use it for "Open draft".
+export type TopicDraftState = {
+  topicId: string;
+  brandId: string;
+  topicStatus: string;
+  liveDraftId: string | null;
+};
+
+export const getTopicDraftStateFor = (
+  client: DbClient,
+  ownerId: string,
+  topicId: string,
+): Promise<CoreResult<{ topic: TopicDraftState }>> => {
+  if (!idSchema.safeParse(topicId).success) return Promise.resolve({ status: "not_found" });
+  return guard<{ topic: TopicDraftState }>("getTopicDraftState", DRAFT_MESSAGES.loadOneFailed, async () => {
+    const topic = await client
+      .from("topics")
+      .select("id, brand_id, status, brands!inner(owner_id)")
+      .eq("id", topicId)
+      .eq("brands.owner_id", ownerId)
+      .maybeSingle();
+    if (topic.error) throw new Error(topic.error.message);
+    if (!topic.data) return { status: "not_found" };
+
+    const live = await client
+      .from("drafts")
+      .select("id")
+      .eq("topic_id", topicId)
+      .eq("owner_id", ownerId)
+      .eq("channel", "blog")
+      .in("status", LIVE_DRAFT_STATUSES)
+      .limit(1)
+      .maybeSingle();
+    if (live.error) throw new Error(live.error.message);
+    return {
+      status: "ok",
+      topic: {
+        topicId: topic.data.id,
+        brandId: topic.data.brand_id,
+        topicStatus: topic.data.status,
+        liveDraftId: live.data?.id ?? null,
+      },
+    };
+  });
+};
+
 // Saves edited content (validated with draftContentSchema; field issues on failure). Only while the
 // draft is pending_review.
 export const updateDraftContentFor = (
@@ -394,6 +448,9 @@ export const countDrafts = (input: { brandId?: string | null } = {}): Promise<Dr
 
 export const getDraft = (id: string): Promise<DraftResult<{ draft: DraftDetail }>> =>
   withContext((client, ownerId) => getDraftFor(client, ownerId, id));
+
+export const getTopicDraftState = (topicId: string): Promise<DraftResult<{ topic: TopicDraftState }>> =>
+  withContext((client, ownerId) => getTopicDraftStateFor(client, ownerId, topicId));
 
 export const updateDraftContent = (id: string, content: unknown): Promise<DraftResult<{ draft: DraftDetail }>> =>
   withContext((client, ownerId) => updateDraftContentFor(client, ownerId, id, content));

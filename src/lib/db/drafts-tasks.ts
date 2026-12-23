@@ -4,6 +4,8 @@ import { draftContentSchema, readDraftContent } from "@/features/blog/draft-sche
 import type { DraftContent, StoredDraftContent } from "@/features/blog/draft-schema";
 import { LIVE_DRAFT_STATUSES } from "@/features/blog/draft-status";
 import type { DraftStatus } from "@/features/blog/draft-status";
+import { topicSourceSchema } from "@/lib/db/topics";
+import type { TopicSource } from "@/lib/db/topics";
 import type { Database } from "@/lib/supabase/database.types";
 
 // Drafts, task side (007): writers create a draft (generating), finish it (pending_review + content,
@@ -160,10 +162,12 @@ export const releaseTopic = async (
 
 // A new blog draft in `generating` for the topic (its brand and owner come from the topic). Refused
 // when the topic already has a live blog draft. Remembers the topic's status for failDraft.
+// `id` (optional) fixes the draft id, so its write job can point at it (jobs.ref_id) before it exists.
 export const createDraft = async (
   client: DbClient,
-  input: { topicId: string; jobId?: string | null; channel?: DraftChannel },
+  input: { id?: string; topicId: string; jobId?: string | null; channel?: DraftChannel },
 ): Promise<CreateDraftResult> => {
+  const draftId = input.id ? idSchema.parse(input.id) : undefined;
   const topicId = idSchema.parse(input.topicId);
   const jobId = input.jobId ? idSchema.parse(input.jobId) : null;
   const channel = channelSchema.parse(input.channel ?? "blog");
@@ -176,6 +180,7 @@ export const createDraft = async (
   const { data, error } = await client
     .from("drafts")
     .insert({
+      ...(draftId ? { id: draftId } : {}),
       owner_id: topic.data.brands.owner_id,
       brand_id: topic.data.brand_id,
       topic_id: topicId,
@@ -239,6 +244,30 @@ export const failDraft = async (client: DbClient, draftId: string, message: stri
   return draft;
 };
 
+// A failed regenerate of a draft that already had an article: generating → pending_review with its
+// previous content untouched and `error` = the readable failure (the owner's next edit / approve
+// clears it, drafts_clear_error_on_owner_change). The topic stays (or becomes) used. A retry after
+// the revert returns the draft unchanged.
+export const revertDraft = async (client: DbClient, draftId: string, message: string): Promise<TaskDraft> => {
+  const id = idSchema.parse(draftId);
+  const text = errorTextSchema.parse(message);
+  const { data, error } = await client
+    .from("drafts")
+    .update({ status: "pending_review", error: text })
+    .eq("id", id)
+    .eq("status", "generating")
+    .select(DRAFT_COLUMNS)
+    .maybeSingle();
+  if (error) throw new DraftDbError("revertDraft", error.message, error.code);
+
+  const draft = data ? toTaskDraft(data) : await requireDraft(client, "revertDraft", id);
+  if (draft.status !== "pending_review") {
+    throw new DraftDbError("revertDraft", `draft is ${draft.status}, expected generating`);
+  }
+  await markTopicUsed(client, draft.topicId);
+  return draft;
+};
+
 // approved → published with the commit sha (or IG media id) and time. A retry with the same ref
 // returns the draft unchanged; any other status is refused (publishers run for approved drafts only).
 export const markDraftPublished = async (
@@ -261,6 +290,104 @@ export const markDraftPublished = async (
   const draft = await requireDraft(client, "markDraftPublished", id);
   if (draft.status === "published" && draft.publishedRef === ref) return draft;
   throw new DraftDbError("markDraftPublished", `draft is ${draft.status}, expected approved`);
+};
+
+export const RESTARTABLE_DRAFT_STATUSES = ["pending_review", "failed"] as const satisfies readonly DraftStatus[];
+
+export type RestartDraftResult =
+  | { status: "restarted"; draft: TaskDraft }
+  // A failed draft's topic got another live blog draft in the meantime.
+  | { status: "live_draft_exists"; draftId: string | null }
+  // Not pending_review / failed (any more): the draft's current status.
+  | { status: "not_restartable"; draftStatus: DraftStatus };
+
+const isRestartable = (status: DraftStatus): boolean => RESTARTABLE_DRAFT_STATUSES.some((value) => value === status);
+
+// Regenerate (007): pending_review | failed → generating with a new write job; the previous content
+// stays until the new one lands (finishDraft). A failed draft's topic was released, so its current
+// inbox status becomes the one to restore if this run fails too.
+export const restartDraft = async (client: DbClient, draftId: string, jobId: string): Promise<RestartDraftResult> => {
+  const id = idSchema.parse(draftId);
+  const job = idSchema.parse(jobId);
+  const draft = await requireDraft(client, "restartDraft", id);
+  if (!isRestartable(draft.status)) return { status: "not_restartable", draftStatus: draft.status };
+
+  let before = draft.topicStatusBefore;
+  if (draft.status === "failed") {
+    const topic = await client.from("topics").select("status").eq("id", draft.topicId).maybeSingle();
+    if (topic.error) throw new DraftDbError("restartDraft", topic.error.message, topic.error.code);
+    const current = inboxStatusSchema.safeParse(topic.data?.status);
+    if (current.success) before = current.data;
+  }
+
+  const { data, error } = await client
+    .from("drafts")
+    .update({ status: "generating", job_id: job, error: null, topic_status_before: before })
+    .eq("id", id)
+    .eq("status", draft.status)
+    .select(DRAFT_COLUMNS)
+    .maybeSingle();
+  if (error) {
+    if (error.code === UNIQUE_VIOLATION && error.message.includes(LIVE_INDEX)) {
+      return { status: "live_draft_exists", draftId: await findLiveBlogDraft(client, draft.topicId) };
+    }
+    throw new DraftDbError("restartDraft", error.message, error.code);
+  }
+  if (!data) {
+    const current = await requireDraft(client, "restartDraft", id);
+    return { status: "not_restartable", draftStatus: current.status };
+  }
+  return { status: "restarted", draft: toTaskDraft(data) };
+};
+
+// What the blog writer needs for one draft: the draft, its topic, its brand and the brand's
+// blog_writer module row (enabled + raw config; read it with readBlogWriterConfig).
+export type DraftWriteContext = {
+  draft: TaskDraft;
+  topic: { id: string; title: string; angle: string | null; status: string; sources: TopicSource[] };
+  brand: { id: string; name: string; nichePrompt: string; voicePrompt: string | null; languages: string[] };
+  blogWriter: { enabled: boolean; config: unknown };
+};
+
+const toTopicSources = (value: unknown): TopicSource[] =>
+  (Array.isArray(value) ? value : []).flatMap((item) => {
+    const parsed = topicSourceSchema.safeParse(item);
+    return parsed.success ? [parsed.data] : [];
+  });
+
+export const getDraftWriteContext = async (client: DbClient, draftId: string): Promise<DraftWriteContext | null> => {
+  const draft = await getTaskDraft(client, draftId);
+  if (!draft) return null;
+
+  const [topic, brand, module] = await Promise.all([
+    client.from("topics").select("id, title, angle, status, sources").eq("id", draft.topicId).maybeSingle(),
+    client.from("brands").select("id, name, niche_prompt, voice_prompt, languages").eq("id", draft.brandId).maybeSingle(),
+    client.from("brand_modules").select("enabled, config").eq("brand_id", draft.brandId).eq("module", "blog_writer").maybeSingle(),
+  ]);
+  if (topic.error) throw new DraftDbError("getDraftWriteContext", topic.error.message, topic.error.code);
+  if (brand.error) throw new DraftDbError("getDraftWriteContext", brand.error.message, brand.error.code);
+  if (module.error) throw new DraftDbError("getDraftWriteContext", module.error.message, module.error.code);
+  // Both cascade-delete the draft, so a missing one means it is being deleted right now.
+  if (!topic.data || !brand.data) return null;
+
+  return {
+    draft,
+    topic: {
+      id: topic.data.id,
+      title: topic.data.title,
+      angle: topic.data.angle,
+      status: topic.data.status,
+      sources: toTopicSources(topic.data.sources),
+    },
+    brand: {
+      id: brand.data.id,
+      name: brand.data.name,
+      nichePrompt: brand.data.niche_prompt,
+      voicePrompt: brand.data.voice_prompt,
+      languages: brand.data.languages,
+    },
+    blogWriter: { enabled: module.data?.enabled ?? false, config: module.data?.config ?? {} },
+  };
 };
 
 // A publish attempt failed: the draft stays approved and shows the error.
