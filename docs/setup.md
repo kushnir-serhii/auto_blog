@@ -9,6 +9,7 @@ Everything the owner connects by hand: accounts, keys, migrations. Agents add a 
 | Supabase | 002 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | free tier; pgvector extension |
 | Trigger.dev | 004 | `TRIGGER_SECRET_KEY`, `TRIGGER_PROJECT_REF` | free tier ($5/mo usage) |
 | Claude API | 004 | `ANTHROPIC_API_KEY` | Haiku 5.5 / Sonnet 5.5 |
+| Topic Scout sources | 004 | `SCOUT_SOURCES` | `live` = fetch the real RSS / Reddit / Google News sources (no keys needed); unset or anything else = canned fixtures, no network. Set `SCOUT_SOURCES=live` in the Trigger.dev project env only; leave it unset locally and in CI. Reddit may answer 403 / 429 from cloud IPs: the run reports it per source and goes on. |
 | Telegram bot (later, not MVP) | 005 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` | create via @BotFather |
 | Vercel | deploy | — | Hobby while single-user |
 

@@ -32,13 +32,13 @@ The owner gets fresh topic ideas for each brand without doing anything: on the b
   - [x] similarity lookup returns a near-identical past topic for its provider only and ignores another brand's topics
   - [x] tests pass with the DB down (DB suites skipped)
 
-### [ ] 2. Source fetchers
+### [x] 2. Source fetchers
 - **Build:** `src/lib/sources/`: `fetchRss(url)`, `fetchGoogleNews(query, language)`, `fetchSubreddit(name)` → `SourceItem { title, url, summary, publishedAt, source: { kind, ref } }`, zod-validated, 8 s timeout each, generic User-Agent; `fetchAllSources(sources)` runs everything in parallel (`Promise.allSettled`), keeps items from the last 3 days, ≤ 10 per source, drops duplicate URLs / titles, and reports failures per source without failing the run. XML via `fast-xml-parser` (approved). Fixture mode (`SCOUT_SOURCES` not `live`): canned feeds from `src/lib/sources/fixtures/`. Tests on the fixtures: RSS 2.0, Atom, Google News, Reddit JSON, a broken feed, a timeout.
 - **Files:** `src/lib/sources/*`, `src/lib/env.ts`, `.env.example`, `package.json`
 - **Agent:** backend
 - **Accept:**
-  - [ ] every source kind parses its fixture; a broken or slow source is reported, the others still return
-  - [ ] no network in tests or with `SCOUT_SOURCES` unset
+  - [x] every source kind parses its fixture; a broken or slow source is reported, the others still return
+  - [x] no network in tests or with `SCOUT_SOURCES` unset
 
 ### [ ] 3. Dedupe strategies + embedding clients
 - **Build:** `src/lib/embeddings/`: one `EmbeddingProvider` interface (`id`, `model`, `dimensions`, `embed(texts)` → vectors + usage); `voyage` (plain `fetch`, `voyage-3.5-lite`, 512 dims, batch, timeout, zod) and `supabase-gte` (POST to the `embed` Edge Function, 384 dims); each in fixture mode without its env (deterministic hashed vectors: same text → same vector). `embedWithUsage` writes one `usage_events` row per call (provider `voyage` with real cost from `prices.ts`; `supabase` with cost 0 and units, so runs stay comparable). `supabase/functions/embed/index.ts` (gte-small, batch, input limits). `src/features/scout/dedupe/`: `DEDUPE_STRATEGIES = ['basic','voyage','supabase_gte']` with labels; `basic` = normalized URL + title match against recent topics and within the batch; the two embedding strategies run `basic` first, then drop items above the provider's threshold (constants, tuned by slice 8). Prices into `prices.ts` and coins-and-costs.md.
@@ -107,7 +107,11 @@ The owner gets fresh topic ideas for each brand without doing anything: on the b
 - `insertTopics` doesn't check for an earlier attempt; the slice 4 pipeline skips saving when topics with its `job_id` already exist. (Handled in slice 4.)
 - **Decided 2026-12-23:** Search now runs inline in fixture mode without Trigger.dev env; polls every 2 s; second click while running is refused; last run line shows time, result, topics, cost and dedupe stats.
 
+- Freelancer fixtures: the "AI tools developers" feed and the "new AI coding tools this week" query map to the same Google News fixture, so the query's items all drop as duplicates. Fine for dedupe tests; slice 4 may add a separate fixture. (Noted.)
+- Feeds are decoded as UTF-8 only; a declared other charset is ignored. (Recommended: fine for MVP sources.)
+
 ## Log
 | Date | Slice | Result | Notes / files |
 | --- | --- | --- | --- |
 | 2026-12-23 | 1 | done | Migration `20261223100000_topic_scout.sql`: `topics.job_id`, `topic_embeddings` (PK topic+provider, composite FK to topics, dims check 512 / 384, partial HNSW per provider, RLS select via brand / admin, no writes for authenticated), `match_brand_topics()` (service role, per-provider branch, iterative scan, `invalid_provider` / `invalid_dimensions`), `scout_schedules.run_hour / timezone / dedupe`, `jobs.result`. `src/lib/db/topics.ts`, `scout-tasks.ts` (task side), `scout.ts` (`getLastScoutRun`, server-only), `src/lib/embeddings/providers.ts`, `src/features/scout/strategies.ts`, `run-stats.ts`; ESLint blocks `@/trigger/**` and task DB modules outside `features/scout`. Tests 228/228 DB up, 136 + 92 skipped DB down. |
+| 2026-12-23 | 2 | done | `fast-xml-parser` 5.12.1. `src/lib/sources/`: `fetchRss` (RSS 2.0 / RDF / Atom), `fetchGoogleNews` (title split into `publisher`), `fetchSubreddit` (top.json, no stickied / NSFW), `fetch-text.ts` (8 s timeout incl. body, 2 MB cap, UA `auto-blog-scout/0.1`), `fetchAllSources` (parallel, 3-day window, ≤ 10 per source, URL / title dedupe, per-source failures and timings), `normalize.ts`; fixture mode = canned bodies through the same parsers, dates relative to now, near-duplicates built in. `getScoutSourcesMode()` (only `SCOUT_SOURCES=live` fetches). Tests 254/254. |

@@ -85,3 +85,11 @@ export const getTelegramEnv = (): TelegramEnv | null =>
 
 // True when the Supabase group is set (and valid; invalid env still throws).
 export const isSupabaseConfigured = (): boolean => getSupabaseEnv() !== null;
+
+// Topic Scout source fetchers (004): only the literal `live` fetches real feeds. Unset or anything
+// else is fixture mode, so agents, tests and CI never hit the network. The owner sets
+// SCOUT_SOURCES=live in the Trigger.dev project env.
+export type ScoutSourcesMode = "live" | "fixture";
+
+export const getScoutSourcesMode = (): ScoutSourcesMode =>
+  process.env.SCOUT_SOURCES?.trim() === "live" ? "live" : "fixture";
