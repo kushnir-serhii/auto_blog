@@ -123,4 +123,10 @@ Spec 004 slice 1 (`20261223100000_topic_scout.sql`):
 - `scout_schedules` + `run_hour smallint` (0–23, null = hour from `cron`), `timezone text not null default 'UTC'` (IANA, not blank), `dedupe text not null default 'voyage'` in (basic, voyage, supabase_gte);
 - `jobs.result jsonb`: scout run stats (`scoutRunStatsSchema` in `src/features/scout/run-stats.ts`).
 
+Schedule run times (spec 004 slice 5, `src/features/scout/schedule-time.ts`):
+- a running schedule = cadence (`daily_0700` = daily, `every_12h`, `every_6h`; the `daily_0700` key is kept for compatibility, its hour comes from `run_hour`) + `run_hour` + `timezone`; 12 h / 6 h start at the run hour (12 h at 09 → 09:00 and 21:00);
+- `cron` is written as `scheduleCron()` in the **local hours of `timezone`, not UTC** (e.g. `0 9,21 * * *`) and is documentation only; the hourly dispatcher never parses it as a cron, it reads the cadence from it and the hours from `run_hour`;
+- rows saved before 004 keep a preset cron (`0 7 * * *`, `0 */12 * * *`, `0 */6 * * *`), `run_hour` null and `UTC`: the run hour is read from the cron (7 / 0 / 0), so they run exactly as before;
+- DST: a repeated local hour (fall-back) runs once; a missing one (spring-forward) runs at the next local hour; half-hour zones (e.g. Asia/Kolkata) run at HH:30 local.
+
 RLS: users see only rows where `owner_id = auth.uid()` (via brand); `admin`/`super_admin` see all.

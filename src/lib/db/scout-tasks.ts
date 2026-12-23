@@ -6,6 +6,8 @@ import { readScoutRunStats, scoutRunStatsSchema } from "@/features/scout/run-sta
 import type { ScoutRunStats, ScoutRunStatsInput } from "@/features/scout/run-stats";
 import { DEDUPE_STRATEGY_IDS } from "@/features/scout/strategies";
 import type { DedupeStrategyId } from "@/features/scout/strategies";
+import { JOB_STATUSES } from "@/lib/db/jobs";
+import type { JobStatus } from "@/lib/db/jobs";
 import type { Database } from "@/lib/supabase/database.types";
 
 // Topic Scout data access, task side (004): the brand a run works on, the active schedules for the
@@ -134,4 +136,37 @@ export const getJobResult = async (client: DbClient, jobId: string): Promise<Sco
   const { data, error } = await client.from("jobs").select("result").eq("id", id).maybeSingle();
   if (error) throw new ScoutDbError("getJobResult", error.message, error.code);
   return data ? readScoutRunStats(data.result) : null;
+};
+
+export type LatestScoutJob = {
+  id: string;
+  status: JobStatus;
+  createdAt: string;
+  // Last status change (jobs_set_updated_at trigger).
+  updatedAt: string;
+};
+
+const jobStatusSchema = z.enum(JOB_STATUSES);
+
+// The brand's newest scout job (any owner: service client), or null. Used by the dispatcher to skip a
+// brand whose last run is still queued / running.
+export const getLatestScoutJob = async (client: DbClient, brandId: string): Promise<LatestScoutJob | null> => {
+  const id = z.uuid().parse(brandId);
+  const { data, error } = await client
+    .from("jobs")
+    .select("id, status, created_at, updated_at")
+    .eq("brand_id", id)
+    .eq("kind", "scout")
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new ScoutDbError("getLatestScoutJob", error.message, error.code);
+  if (!data) return null;
+  return {
+    id: data.id,
+    status: jobStatusSchema.parse(data.status),
+    createdAt: data.created_at,
+    updatedAt: data.updated_at,
+  };
 };

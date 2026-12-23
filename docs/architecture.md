@@ -22,6 +22,8 @@ schedule/manual → fetch sources (parallel, no LLM) → normalize → dedupe (b
 ```
 `scout-run` task → `runScoutJob` (`src/features/scout/run-scout-job.ts`): coin hold 5 → fetch → dedupe → Haiku scores ≤ 60 newest items (skipped when none are left) → up to 5 topics with score ≥ 0.6; a scored topic whose title matches a recent topic is dropped, and with an embedding strategy one whose `title — angle` vector is above the provider threshold too → save topics + their vectors → `jobs.result` stats → charge actual / release on failure. A retry that finds topics with its job id finishes the job without scoring or saving again.
 
+`scout-dispatch` task (hourly at :00 UTC) → `dispatchDueScouts` (`src/features/scout/dispatch-due-scouts.ts`): active schedules due this hour in their own time zone (`schedule-time.ts`) → one `scout-run` per brand, job id and global idempotency key from brand + UTC hour; a brand whose latest scout job is queued / running and changed < 15 min ago is skipped (older = stuck, a new run starts).
+
 ## Module pipeline (on button / dashboard action)
 ```
 topic → [deep_research] → writer (blog | ig) → [image_gen] → [video_gen]

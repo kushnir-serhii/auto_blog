@@ -179,7 +179,8 @@ export const readStoredSources = (value: unknown): Sources => {
 };
 
 // Cadence presets ---------------------------------------------------------------------------------------
-// Stored as UTC cron in `scout_schedules.cron`. "manual" means the schedule is off (active = false);
+// Stored in `scout_schedules.cron`: pre-004 rows as these UTC crons; since 004 the cron is written in the
+// schedule's local hours and run times come from `run_hour` / `timezone` (src/features/scout/schedule-time.ts). "manual" means the schedule is off (active = false);
 // its row keeps MANUAL_PLACEHOLDER_CRON because cron is not null / not blank. So the preset of a row
 // is derived from both columns: scheduleToPreset({ cron, active }). No custom cron in MVP.
 

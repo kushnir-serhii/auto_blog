@@ -57,13 +57,13 @@ The owner gets fresh topic ideas for each brand without doing anything: on the b
   - [x] a second fixture run with the same items saves no duplicates
   - [x] a failing step marks the job `failed`, releases the hold and rethrows; a retry reuses the same job
 
-### [ ] 5. Schedule dispatcher
+### [x] 5. Schedule dispatcher
 - **Build:** `isScheduleDue(schedule, now)` (pure: cadence + run hour in the schedule's time zone, DST-safe via `Intl`; "every 12 h / 6 h" start at the run hour); `src/trigger/scout/scout-dispatch.ts` (`schedules.task`, cron `0 * * * *`): lists active schedules, triggers `scout-run` for each due brand with idempotency key `<brandId>:<hour ISO>`, skips a brand whose last run is still queued / running.
-- **Files:** `src/features/scout/schedule-due.ts` (+ test), `src/trigger/scout/scout-dispatch.ts`
+- **Files:** `src/features/scout/schedule-time.ts`, `src/features/scout/dispatch-due-scouts.ts` (+ tests), `src/trigger/scout/scout-dispatch.ts`
 - **Agent:** backend
 - **Accept:**
-  - [ ] tests: daily / 12 h / 6 h in UTC and Europe/Kyiv, both DST switches, inactive schedules never due
-  - [ ] dispatcher test with a fake trigger: due brands get exactly one run per hour
+  - [x] tests: daily / 12 h / 6 h in UTC and Europe/Kyiv, both DST switches, inactive schedules never due
+  - [x] dispatcher test with a fake trigger: due brands get exactly one run per hour
 
 ### [ ] 6. Run time, time zone and duplicate check on the schedule form
 - **Build:** cadence select keeps Manual only / Daily / Every 12 hours / Every 6 hours; for running cadences a run-time select (00:00–23:00) and a time-zone select (UTC, Europe/Kyiv, Europe/Warsaw, Europe/London, America/New_York, plus the browser's zone if missing; a never-saved schedule starts on the browser's zone); hint spells out the run times ("Runs at 09:00 and 21:00, Europe/Kyiv"). "Duplicate check" select (Basic — links and titles, free · Voyage embeddings · Supabase gte-small, free) with a one-line hint each; it applies to manual runs too. `scheduleFormSchema` / `scheduleFormToRow` write `cron` (generated), `run_hour`, `timezone`, `dedupe`; brands list line reads e.g. "Daily 09:00 Europe/Kyiv · 8 sources". Existing rows read as before (run hour from the stored cron, UTC).
@@ -120,6 +120,11 @@ The owner gets fresh topic ideas for each brand without doing anything: on the b
 - Structured outputs reject JSON Schema limits such as min / max, lengths and `maxItems`; `callLlm` sent raw `z.toJSONSchema`. **Fixed 2026-12-23:** `callLlm` now sends `zodOutputFormat(schema)` from the SDK (moves unsupported limits into descriptions; the zod schema still validates the reply); a test checks the scout and ping schemas. A Haiku title over 120 characters still fails validation and the run retries. (Noted.)
 - The inline Search now (slice 7) can't use `configure-usage-sink` (lint-blocked in `src/features`); it sets `new SupabaseUsageSink(admin)` itself. (For slice 7.)
 
+- Spring-forward: a run hour that doesn't exist that day runs at the next local hour (Kyiv 03:00 on 29 Mar → 04:00); fall-back repeats fire once; half-hour zones run at HH:30. (Accepted.)
+- Trigger.dev idempotency keys are created with `scope: "global"` (a plain string inside a task is scoped to the parent run). Search now (slice 7) uses a global key too. (For slice 7.)
+- `cronToPreset` / `scheduleToPreset` in `brands/schemas.ts` only know the old preset crons; slice 6 switches them to `parseScheduleCron` so generated crons (`0 9,21 * * *`) read back. (For slice 6.)
+- A dispatcher run more than an hour late misses that hour (no catch-up); a job queued / running for ≥ 15 min counts as stuck and a new run starts. (Recommended: fine for MVP.)
+
 ## Log
 | Date | Slice | Result | Notes / files |
 | --- | --- | --- | --- |
@@ -127,3 +132,4 @@ The owner gets fresh topic ideas for each brand without doing anything: on the b
 | 2026-12-23 | 2 | done | `fast-xml-parser` 5.12.1. `src/lib/sources/`: `fetchRss` (RSS 2.0 / RDF / Atom), `fetchGoogleNews` (title split into `publisher`), `fetchSubreddit` (top.json, no stickied / NSFW), `fetch-text.ts` (8 s timeout incl. body, 2 MB cap, UA `auto-blog-scout/0.1`), `fetchAllSources` (parallel, 3-day window, ≤ 10 per source, URL / title dedupe, per-source failures and timings), `normalize.ts`; fixture mode = canned bodies through the same parsers, dates relative to now, near-duplicates built in. `getScoutSourcesMode()` (only `SCOUT_SOURCES=live` fetches). Tests 254/254. |
 | 2026-12-23 | 3 | done | `src/lib/embeddings/`: `EmbeddingProvider`, `voyage.ts` (voyage-3.5-lite, 512 dims, batches of 128, 15 s, zod), `supabase-gte.ts` (Edge Function `embed`, 384 dims, batches of 64), deterministic fixture vectors, `embedWithUsage` (one `usage_events` row per call: `voyage` at $0.02/1M, `supabase` at $0; none for empty input). `supabase/functions/embed/` (gte-small, excluded from tsconfig / ESLint). `src/features/scout/dedupe/`: strategy options, thresholds (0.88 / 0.90), basic, `dedupeItems` (past topics + in-batch, returns embeddings and stats), `cosineSimilarity`. `getVoyageEnv`, prices, Usage page provider labels. Docs: coins-and-costs (scout ~$0.002–0.01), architecture, setup (Voyage, Edge Functions). Tests 284/284 DB up, 191 + 93 skipped DB down. |
 | 2026-12-23 | 4 | done | `src/features/scout/run-scout-job.ts` (`runScoutJob`: job → hold 5 → fetch → dedupe → Haiku score ≤ 60 items → pick ≤ 5 ≥ 0.6, drop titles matching recent topics and, for embedding strategies, topic vectors near past / better topics → save topics + embeddings → stats → charge actual → succeeded; release + failed on error; resumes a crashed-after-save attempt without rescoring), `score-prompt.ts` (niche / voice, first language, no medical claims, already-covered titles), `score-schema.ts`, `pick-topics.ts`, `scout-run-error.ts` (non-retryable: brand not found, no sources, insufficient coins → `AbortTaskRunError`). `src/trigger/scout/scout-run.ts` (orchestration, step timings logged). LLM fixture `scout-score.json`. Fixture runs: 19–53 ms, ~$0.0003, 1–2 coins. Fix: `callLlm` uses `zodOutputFormat`. Tests 304/304. |
+| 2026-12-23 | 5 | done | `schedule-time.ts` (pure, client-safe: `runHours`, `scheduleCron` in local hours, `parseScheduleCron`, `effectiveRunHour` (old rows keep their UTC preset hours), `localHour`, `isValidTimeZone`, `isScheduleDue` over (previous, current] local hours, `describeRunTimes`). `dispatch-due-scouts.ts` (due brands → job id `jobIdForRun("scout:<brand>:<hour>")`, key `<brand>:<hour>`; skips already started / in progress / invalid zone; stuck jobs reported). `scout-dispatch.ts` (`schedules.task` hourly, `batchTrigger` with global idempotency keys). `getLatestScoutJob`. Tests 326/326. |

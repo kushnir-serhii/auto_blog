@@ -9,8 +9,8 @@ import { configureUsageSink } from "@/lib/usage/configure-usage-sink";
 // src/features/scout/run-scout-job.ts (runScoutJob).
 // - Job id: `payload.jobId` when Search now / the dispatcher created one, else derived from the run id,
 //   so every retried attempt works on the same jobs row.
-// - Triggering code (slices 5 and 7) passes `idempotencyKey: jobId`, so one job id never starts two
-//   runs; inside the run, retries are safe because runScoutJob is idempotent per job id.
+// - Triggering code passes a fixed job id with a matching idempotency key (the dispatcher:
+//   `<brandId>:<UTC hour>`, global scope; Search now: the job id), so one job id never starts two runs; inside the run, retries are safe because runScoutJob is idempotent per job id.
 // - Retries: the project default (trigger.config.ts). Failures a retry can't fix (brand not found, no
 //   sources, insufficient coins) abort the run instead.
 // Logs carry step timings and counts only: no prompts, no secrets.
