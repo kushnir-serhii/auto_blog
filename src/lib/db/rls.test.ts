@@ -22,6 +22,7 @@ const PUBLIC_TABLES = [
   "profiles",
   "scout_schedules",
   "telegram_links",
+  "topic_embeddings",
   "topics",
   "usage_events",
 ] as const;

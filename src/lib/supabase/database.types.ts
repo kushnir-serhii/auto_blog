@@ -210,6 +210,7 @@ export type Database = {
           kind: string
           owner_id: string
           ref_id: string | null
+          result: Json | null
           status: string
           updated_at: string
         }
@@ -222,6 +223,7 @@ export type Database = {
           kind: string
           owner_id: string
           ref_id?: string | null
+          result?: Json | null
           status?: string
           updated_at?: string
         }
@@ -234,6 +236,7 @@ export type Database = {
           kind?: string
           owner_id?: string
           ref_id?: string | null
+          result?: Json | null
           status?: string
           updated_at?: string
         }
@@ -281,24 +284,33 @@ export type Database = {
           brand_id: string
           created_at: string
           cron: string
+          dedupe: string
           id: string
+          run_hour: number | null
           sources: Json
+          timezone: string
         }
         Insert: {
           active?: boolean
           brand_id: string
           created_at?: string
           cron: string
+          dedupe?: string
           id?: string
+          run_hour?: number | null
           sources: Json
+          timezone?: string
         }
         Update: {
           active?: boolean
           brand_id?: string
           created_at?: string
           cron?: string
+          dedupe?: string
           id?: string
+          run_hour?: number | null
           sources?: Json
+          timezone?: string
         }
         Relationships: [
           {
@@ -336,12 +348,55 @@ export type Database = {
           },
         ]
       }
+      topic_embeddings: {
+        Row: {
+          brand_id: string
+          created_at: string
+          embedding: string
+          model: string
+          provider: string
+          topic_id: string
+        }
+        Insert: {
+          brand_id: string
+          created_at?: string
+          embedding: string
+          model: string
+          provider: string
+          topic_id: string
+        }
+        Update: {
+          brand_id?: string
+          created_at?: string
+          embedding?: string
+          model?: string
+          provider?: string
+          topic_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "topic_embeddings_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "brands"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "topic_embeddings_topic_id_brand_id_fkey"
+            columns: ["topic_id", "brand_id"]
+            isOneToOne: false
+            referencedRelation: "topics"
+            referencedColumns: ["id", "brand_id"]
+          },
+        ]
+      }
       topics: {
         Row: {
           angle: string | null
           brand_id: string
           created_at: string
           id: string
+          job_id: string | null
           score: number | null
           sources: Json
           status: string
@@ -352,6 +407,7 @@ export type Database = {
           brand_id: string
           created_at?: string
           id?: string
+          job_id?: string | null
           score?: number | null
           sources?: Json
           status?: string
@@ -362,6 +418,7 @@ export type Database = {
           brand_id?: string
           created_at?: string
           id?: string
+          job_id?: string | null
           score?: number | null
           sources?: Json
           status?: string
@@ -373,6 +430,13 @@ export type Database = {
             columns: ["brand_id"]
             isOneToOne: false
             referencedRelation: "brands"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "topics_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs"
             referencedColumns: ["id"]
           },
         ]
@@ -474,6 +538,19 @@ export type Database = {
         Returns: Database["public"]["Enums"]["app_role"]
       }
       is_admin: { Args: never; Returns: boolean }
+      match_brand_topics: {
+        Args: {
+          p_brand: string
+          p_embedding: string
+          p_limit?: number
+          p_provider: string
+          p_threshold: number
+        }
+        Returns: {
+          similarity: number
+          topic_id: string
+        }[]
+      }
       rls_status: {
         Args: never
         Returns: {

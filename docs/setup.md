@@ -39,3 +39,4 @@ Apply in this order to the Supabase project (SQL editor, or `supabase db push` b
 | `20261222130000_jobs_usage_ledger.sql` | 002 | jobs, usage events, append-only coin ledger and coin functions |
 | `20261222140000_scout_schedule_per_brand.sql` | 003 | one scout schedule per brand, cron not blank |
 | `20261222140100_create_brand_function.sql` | 003 | `create_brand()`: brand + all modules off + inactive schedule in one transaction |
+| `20261223100000_topic_scout.sql` | 004 | `topics.job_id`, `topic_embeddings` (pgvector, per provider) + `match_brand_topics()`, schedule run hour / time zone / dedupe, `jobs.result` |

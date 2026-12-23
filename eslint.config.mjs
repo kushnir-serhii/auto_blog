@@ -2,31 +2,50 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
+const SERVICE_CLIENT_PATTERN = {
+  group: [
+    "@/lib/supabase/service",
+    "**/supabase/service",
+    "@/lib/usage/configure-usage-sink",
+    "**/usage/configure-usage-sink",
+  ],
+  message:
+    "Service-role client for Trigger.dev tasks and scripts only. Use @/lib/supabase/admin (server-only) in app code.",
+};
+
+const TRIGGER_TASKS_PATTERN = {
+  group: ["@/trigger", "@/trigger/**", "**/trigger/**"],
+  allowTypeImports: true,
+  message: "Trigger.dev task files run only in Trigger.dev. Trigger them through @trigger.dev/sdk (type imports are fine).",
+};
+
+const TASK_DB_PATTERN = {
+  group: ["@/lib/db/topics", "**/db/topics", "@/lib/db/scout-tasks", "**/db/scout-tasks"],
+  message: "Task-side DB module (service client, no owner checks). App code reads through @/lib/db/scout and other cookie-client modules.",
+};
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
-  // The service-role client (and the sink setup that creates it) has no `server-only` guard, so it
-  // must never be reachable from routes, components or features; they use `@/lib/supabase/admin`.
+  // App code (routes, components, features) must not reach service-role or task-only modules:
+  // - the service-role client (and the sink setup that creates it) has no `server-only` guard; app
+  //   code uses `@/lib/supabase/admin` instead;
+  // - Trigger.dev task files (`src/trigger/**`) run only in Trigger.dev; app code triggers them through
+  //   `@trigger.dev/sdk` (type-only imports, e.g. `typeof scoutRun`, are fine);
+  // - task-side DB modules take the service client and skip owner checks (`@/lib/db/topics`,
+  //   `@/lib/db/scout-tasks`). `src/features/scout/**` is the exception: the scout pipeline (logic for
+  //   the `scout-run` task) and the inline dev run of Search now live there (spec 004).
   {
     files: ["src/app/**", "src/components/**", "src/features/**"],
+    ignores: ["src/features/scout/**"],
     rules: {
-      "no-restricted-imports": [
-        "error",
-        {
-          patterns: [
-            {
-              group: [
-                "@/lib/supabase/service",
-                "**/supabase/service",
-                "@/lib/usage/configure-usage-sink",
-                "**/usage/configure-usage-sink",
-              ],
-              message:
-                "Service-role client for Trigger.dev tasks and scripts only. Use @/lib/supabase/admin (server-only) in app code.",
-            },
-          ],
-        },
-      ],
+      "no-restricted-imports": ["error", { patterns: [SERVICE_CLIENT_PATTERN, TRIGGER_TASKS_PATTERN, TASK_DB_PATTERN] }],
+    },
+  },
+  {
+    files: ["src/features/scout/**"],
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [SERVICE_CLIENT_PATTERN, TRIGGER_TASKS_PATTERN] }],
     },
   },
   // Override default ignores of eslint-config-next.

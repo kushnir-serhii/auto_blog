@@ -46,7 +46,8 @@ create table topics (
   angle text,
   sources jsonb,
   score numeric,
-  -- embedding vector(N): added in spec 004 with the embedding provider
+  job_id uuid references jobs,         -- scout run that found it (004)
+  -- embeddings live in topic_embeddings, one per provider (004)
   status text default 'new',           -- new | saved | skipped | used
   created_at timestamptz default now()
 );
@@ -107,12 +108,19 @@ Applied in `supabase/migrations/20261222120000_core_schema.sql` (spec 002) with 
 - checks: `topics.status` in (new, saved, skipped, used), `drafts.channel` in (blog, instagram), `brands.name` not blank;
 - `drafts (topic_id, brand_id)` → `topics (id, brand_id)` on delete cascade, so a draft's topic belongs to its brand;
 - `profiles.id` → `auth.users` and every `owner_id` → `profiles` on delete cascade; a profile row is created by trigger on sign-up;
-- helpers `current_app_role()`, `is_admin()`; `topics.embedding` comes in spec 004.
+- helpers `current_app_role()`, `is_admin()`; topic embeddings come in spec 004 (`topic_embeddings`).
 
 Spec 002 slice 4 (`20261222130000_jobs_usage_ledger.sql`):
 - `jobs` + `brand_id`, `updated_at`, checks on `kind` (scout, research, write, image, video, publish, example) and `status` (queued, running, succeeded, failed, cancelled); `(brand_id, owner_id)` → `brands (id, owner_id)`;
 - `usage_events` + `owner_id`, `coins`; `provider`, `model`, `units` not null; `(job_id, owner_id)` → `jobs (id, owner_id)`;
 - `coin_ledger`: `owner_id` not null, sign checked per kind, one hold / charge / release per job, append-only trigger (DELETE allowed only after the owner's profile is gone), writes only through `coin_grant`, `coin_hold`, `coin_charge`, `coin_release` (errors: `P0001` with message `insufficient_coins`, `invalid_coins`, `owner_not_found`, `job_not_found`, `no_hold`, `coin_ledger_append_only`);
 - `brands` + `unique (id, owner_id)`.
+
+Spec 004 slice 1 (`20261223100000_topic_scout.sql`):
+- `topics.job_id` → `jobs` on delete set null (+ index): the scout run that found the topic;
+- `topic_embeddings (topic_id, brand_id, provider, model, embedding vector, created_at)`, primary key `(topic_id, provider)`; `provider` in (voyage, supabase_gte) with `vector_dims` checked per provider (512 / 384); `(topic_id, brand_id)` → `topics (id, brand_id)` on delete cascade; partial HNSW cosine index per provider on the cast (`embedding::vector(512)` / `::vector(384)`); RLS: read through the brand (admins all), writes service role only, anon nothing;
+- `match_brand_topics(p_brand, p_provider, p_embedding, p_threshold, p_limit = 5)` → `(topic_id, similarity)`, cosine similarity ≥ threshold, most similar first, at most 100 rows; service role only; errors `P0001` `invalid_provider`, `invalid_dimensions`;
+- `scout_schedules` + `run_hour smallint` (0–23, null = hour from `cron`), `timezone text not null default 'UTC'` (IANA, not blank), `dedupe text not null default 'voyage'` in (basic, voyage, supabase_gte);
+- `jobs.result jsonb`: scout run stats (`scoutRunStatsSchema` in `src/features/scout/run-stats.ts`).
 
 RLS: users see only rows where `owner_id = auth.uid()` (via brand); `admin`/`super_admin` see all.

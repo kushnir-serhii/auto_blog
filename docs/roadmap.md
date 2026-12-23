@@ -17,7 +17,7 @@ The single source of truth for what is done, what is next, and in which order. `
 | 001 | [Scaffold: Next.js + Supabase + Trigger.dev](specs/001-scaffold.md) | 1 | done | — |
 | 002 | [Data model + auth](specs/002-data-model-auth.md) | 1 | done | 001 |
 | 003 | [Brands + scout schedules (dashboard)](specs/003-brands-schedules.md) | 1 | done | 002 |
-| 004 | [Topic Scout job](specs/004-topic-scout.md) | 1 | ready | 002 |
+| 004 | [Topic Scout job](specs/004-topic-scout.md) | 1 | in-progress | 002 |
 | 005 | Telegram bot: chat link, alerts, Save / Skip (out of MVP) | 6 | not written | 004, 006 |
 | 006 | Topics inbox in the dashboard (manual scout run with a custom prompt) | 1 | not written | 003, 004 |
 | 007 | Blog writer + approval queue + Octokit publish | 2 | not written | 006 |

@@ -1,6 +1,6 @@
 # 004 — Topic Scout job
 
-**Status:** ready · **Depends on:** 002 · **Route(s):** `/brands/[id]` (schedule time form, duplicate check, "Search now", last run)
+**Status:** in-progress · **Depends on:** 002 · **Route(s):** `/brands/[id]` (schedule time form, duplicate check, "Search now", last run)
 
 ## Goal
 The owner gets fresh topic ideas for each brand without doing anything: on the brand's schedule (or when they press **Search now** on the brand page) the scout reads the brand's RSS feeds, subreddits and search queries, drops what it has already suggested, lets Haiku score the rest against the brand's niche, and saves the best 3–5 as `topics` rows with a one-line angle and their sources. A run is fast (target 10–20 s) and cheap (~$0.001–0.01), and every paid call is logged in `usage_events` and charged through the coin ledger. The duplicate check has three interchangeable strategies the owner picks per brand and compares with an eval, so the cheapest one that works can win. Spec 006 shows the topics in the Topics inbox; 004 only writes them and shows a "last run" line on the brand page.
@@ -23,14 +23,14 @@ The owner gets fresh topic ideas for each brand without doing anything: on the b
 
 ## Slices
 
-### [ ] 1. Scout schema + data layer
+### [x] 1. Scout schema + data layer
 - **Build:** migration above; regenerate types. `src/lib/db/topics.ts` (task side, service client): `insertTopics(jobId, brandId, topics[])`, `saveTopicEmbeddings(provider, model, rows)`, `findSimilarTopics(brandId, provider, embedding, threshold)`, `recentTopics(brandId, n)` (titles + source URLs, for basic dedupe and the prompt). `src/lib/db/scout.ts`: `getScoutBrand(brandId)` (prompts, languages, schedule incl. dedupe, owner), `listActiveSchedules()`, `setJobResult(jobId, result)`, `getLastScoutRun(brandId)` (cookie client: status, time, topics found, cost, stats). Lint: `src/trigger/**` and task-only modules can't be imported from app code (002 open question). Local DB tests: insert + similarity lookup per provider, other owner can't read topics or embeddings, RLS on every new table.
 - **Files:** `supabase/migrations/*`, `src/lib/supabase/database.types.ts`, `src/lib/db/topics.ts`, `src/lib/db/scout.ts`, tests, `eslint.config.mjs`, `docs/data-model.md`, `docs/setup.md`
 - **Agent:** backend
 - **Accept:**
-  - [ ] `supabase db reset` applies cleanly; types regenerated; RLS on `topic_embeddings` (checked by the RLS test)
-  - [ ] similarity lookup returns a near-identical past topic for its provider only and ignores another brand's topics
-  - [ ] tests pass with the DB down (DB suites skipped)
+  - [x] `supabase db reset` applies cleanly; types regenerated; RLS on `topic_embeddings` (checked by the RLS test)
+  - [x] similarity lookup returns a near-identical past topic for its provider only and ignores another brand's topics
+  - [x] tests pass with the DB down (DB suites skipped)
 
 ### [ ] 2. Source fetchers
 - **Build:** `src/lib/sources/`: `fetchRss(url)`, `fetchGoogleNews(query, language)`, `fetchSubreddit(name)` → `SourceItem { title, url, summary, publishedAt, source: { kind, ref } }`, zod-validated, 8 s timeout each, generic User-Agent; `fetchAllSources(sources)` runs everything in parallel (`Promise.allSettled`), keeps items from the last 3 days, ≤ 10 per source, drops duplicate URLs / titles, and reports failures per source without failing the run. XML via `fast-xml-parser` (approved). Fixture mode (`SCOUT_SOURCES` not `live`): canned feeds from `src/lib/sources/fixtures/`. Tests on the fixtures: RSS 2.0, Atom, Google News, Reddit JSON, a broken feed, a timeout.
@@ -103,8 +103,11 @@ The owner gets fresh topic ideas for each brand without doing anything: on the b
 - **Decided 2026-12-23:** dedupe is selectable per brand in the UI and compared in an eval: `basic` (URL + title, free), `voyage` (`voyage-3.5-lite`, 512 dims, default), `supabase_gte` (gte-small in a Supabase Edge Function, 384 dims, free). Embedding strategies run basic first. Embeddings live in `topic_embeddings` per provider, so switching strategy keeps both histories.
 - **Decided 2026-12-23:** up to 5 topics with score ≥ 0.6 (0 is a successful run); topics in the brand's first language; hold 5 coins → charge actual / release on failure; `super_admin` never blocked.
 - **Decided 2026-12-23:** one hourly dispatcher task (whole-hour run times); run hour + time zone per schedule (short zone list + browser zone; never-saved schedules start on the browser zone; existing ones stay UTC); 12 h / 6 h start at the run hour.
+- `src/features/scout/**` may import the task-side DB modules (`@/lib/db/topics`, `@/lib/db/scout-tasks`; they take the client as an argument) because the pipeline and the inline Search now action live there; the service client and `@/trigger/**` stay blocked. (Accepted.)
+- `insertTopics` doesn't check for an earlier attempt; the slice 4 pipeline skips saving when topics with its `job_id` already exist. (Handled in slice 4.)
 - **Decided 2026-12-23:** Search now runs inline in fixture mode without Trigger.dev env; polls every 2 s; second click while running is refused; last run line shows time, result, topics, cost and dedupe stats.
 
 ## Log
 | Date | Slice | Result | Notes / files |
 | --- | --- | --- | --- |
+| 2026-12-23 | 1 | done | Migration `20261223100000_topic_scout.sql`: `topics.job_id`, `topic_embeddings` (PK topic+provider, composite FK to topics, dims check 512 / 384, partial HNSW per provider, RLS select via brand / admin, no writes for authenticated), `match_brand_topics()` (service role, per-provider branch, iterative scan, `invalid_provider` / `invalid_dimensions`), `scout_schedules.run_hour / timezone / dedupe`, `jobs.result`. `src/lib/db/topics.ts`, `scout-tasks.ts` (task side), `scout.ts` (`getLastScoutRun`, server-only), `src/lib/embeddings/providers.ts`, `src/features/scout/strategies.ts`, `run-stats.ts`; ESLint blocks `@/trigger/**` and task DB modules outside `features/scout`. Tests 228/228 DB up, 136 + 92 skipped DB down. |
