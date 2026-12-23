@@ -71,7 +71,7 @@ The owner can set up what the scout looks for, per brand, from the dashboard (on
 - Dashboard navs read `usePathname()` inside `<Suspense>` (fallback: nothing active) so routes with dynamic params prerender under cacheComponents; `drafts/[id]` gets this for free. (Noted.)
 - Schedule section sits above Modules (scout is core); a non-preset active cron opens on "Daily 07:00 UTC" with a note that saving replaces it. (Defaults kept.)
 - A schedule can be switched on now but nothing runs until 004. Say so on the page? (Recommended: 004 removes the gap; add a one-line note only if 004 slips.)
-- How 004 runs schedules (one Trigger.dev dispatcher task reading `scout_schedules` vs syncing imperative schedules). (Recommended: dispatcher every 15 min, decided in 004.)
+- **Decided 2026-12-23 (for 004):** schedules run through a Trigger.dev task. The brand page gets a **"Search now"** button that starts a manual scout run, and the schedule section gets a simple form to set the run time (instead of the fixed 07:00 UTC preset). Both are in 004's scope.
 
 ## Log
 | Date | Slice | Result | Notes / files |
