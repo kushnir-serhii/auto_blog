@@ -24,6 +24,10 @@ const triggerSchema = z.object({
   TRIGGER_PROJECT_REF: nonEmpty,
 });
 
+const voyageSchema = z.object({
+  VOYAGE_API_KEY: nonEmpty,
+});
+
 const telegramSchema = z.object({
   TELEGRAM_BOT_TOKEN: nonEmpty,
   TELEGRAM_WEBHOOK_SECRET: nonEmpty,
@@ -33,6 +37,7 @@ export type SupabaseEnv = z.infer<typeof supabaseSchema>;
 export type AnthropicEnv = z.infer<typeof anthropicSchema>;
 export type TriggerEnv = z.infer<typeof triggerSchema>;
 export type TelegramEnv = z.infer<typeof telegramSchema>;
+export type VoyageEnv = z.infer<typeof voyageSchema>;
 
 // Empty or whitespace-only values (e.g. copied straight from .env.example) count as unset.
 const clean = (raw: RawEnv): RawEnv =>
@@ -81,6 +86,12 @@ export const getTelegramEnv = (): TelegramEnv | null =>
   parseGroup("Telegram", telegramSchema, {
     TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN,
     TELEGRAM_WEBHOOK_SECRET: process.env.TELEGRAM_WEBHOOK_SECRET,
+  });
+
+// Voyage AI embeddings (004 dedupe); null = Voyage fixture vectors.
+export const getVoyageEnv = (): VoyageEnv | null =>
+  parseGroup("Voyage", voyageSchema, {
+    VOYAGE_API_KEY: process.env.VOYAGE_API_KEY,
   });
 
 // True when the Supabase group is set (and valid; invalid env still throws).

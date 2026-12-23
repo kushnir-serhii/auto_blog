@@ -2,7 +2,8 @@
 // fixture runs without Supabase); `configureUsageSink` swaps in the Supabase sink when the service
 // env is set. Coins are derived from costUsd by the sink (`usdToCoins`).
 
-export type UsageProvider = "anthropic" | "fal" | "veo";
+// `supabase` = Edge Functions on the free tier (gte-small embeddings), logged with cost 0.
+export type UsageProvider = "anthropic" | "voyage" | "supabase" | "fal" | "veo";
 
 export type UsageUnits = {
   inputTokens?: number;

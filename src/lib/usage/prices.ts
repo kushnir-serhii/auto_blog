@@ -1,3 +1,4 @@
+import type { EmbeddingModelId } from "@/lib/embeddings/providers";
 import type { ModelId } from "@/lib/llm/models";
 
 // Provider prices in USD. MUST stay in step with docs/coins-and-costs.md → "Unit prices";
@@ -15,3 +16,11 @@ export const LLM_PRICES = {
 
 // Claude web search tool: $10 per 1,000 searches (tokens billed separately).
 export const WEB_SEARCH_USD_PER_1K = 10;
+
+// Embeddings (004 dedupe), USD per 1M input tokens. Voyage list price (the free tier's first 200M
+// tokens are logged at list price too, so runs stay comparable); gte-small runs in a Supabase Edge
+// Function on the free tier: $0.
+export const EMBEDDING_PRICES = {
+  "voyage-3.5-lite": { perMTok: 0.02 },
+  "gte-small": { perMTok: 0 },
+} as const satisfies Record<EmbeddingModelId, { perMTok: number }>;

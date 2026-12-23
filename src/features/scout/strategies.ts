@@ -1,7 +1,8 @@
 import { DEDUPE_PROVIDERS } from "@/lib/embeddings/providers";
 
 // Duplicate-check strategies a brand can pick (`scout_schedules.dedupe`): `basic` compares links and
-// titles; the others are embedding providers and run `basic` first. Labels and logic come in slice 3.
+// titles; the others are embedding providers and run `basic` first. Labels: dedupe/dedupe-strategy-options.ts;
+// logic: dedupe/dedupe-items.ts.
 export const DEDUPE_STRATEGY_IDS = ["basic", ...DEDUPE_PROVIDERS] as const;
 export type DedupeStrategyId = (typeof DEDUPE_STRATEGY_IDS)[number];
 

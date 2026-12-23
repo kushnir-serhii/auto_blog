@@ -6,6 +6,7 @@
 | Dashboard + API | Next.js (App Router, TS) on Vercel |
 | DB / Auth / Storage | Supabase (Postgres + RLS, pgvector, Storage with public URLs for IG media) |
 | Jobs / schedules | Trigger.dev (free tier: $5/mo usage, schedules, retries, logs). Fallback: GitHub Actions cron |
+| Embeddings (dedupe) | Selectable per brand (`scout_schedules.dedupe`): `basic` (links + titles, free), `voyage` (Voyage `voyage-3.5-lite`, 512 dims, plain fetch), `supabase_gte` (gte-small in the Supabase Edge Function `embed`, 384 dims, free). Vectors in `topic_embeddings` (pgvector, per provider); compared with `pnpm eval:dedupe` |
 | LLM | Claude API — Haiku 5.5 (scout, scoring, captions), Sonnet 5.5 (research, articles); structured JSON outputs; web search + web fetch tools |
 | Images | fal.ai — Flux schnell (drafts), Flux 2 pro (final) |
 | Video | Remotion (templates, render in job/Actions) + optional Veo 3.1 Lite / Kling via fal.ai |
@@ -16,7 +17,7 @@
 
 ## Scout pipeline
 ```
-schedule/manual → fetch sources (parallel, no LLM) → normalize → embed + dedupe
+schedule/manual → fetch sources (parallel, no LLM) → normalize → dedupe (basic | voyage | supabase_gte)
 → Haiku score/summarize → save topics → Topics inbox (dashboard) → owner action
 ```
 

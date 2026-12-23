@@ -58,6 +58,8 @@ export const formatMonthDay = (iso: string): string => {
 
 const PROVIDER_LABELS: Record<string, string> = {
   anthropic: "Anthropic",
+  voyage: "Voyage AI",
+  supabase: "Supabase",
   fal: "fal.ai",
   veo: "Veo",
 };

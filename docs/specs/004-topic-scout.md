@@ -40,13 +40,13 @@ The owner gets fresh topic ideas for each brand without doing anything: on the b
   - [x] every source kind parses its fixture; a broken or slow source is reported, the others still return
   - [x] no network in tests or with `SCOUT_SOURCES` unset
 
-### [ ] 3. Dedupe strategies + embedding clients
+### [x] 3. Dedupe strategies + embedding clients
 - **Build:** `src/lib/embeddings/`: one `EmbeddingProvider` interface (`id`, `model`, `dimensions`, `embed(texts)` → vectors + usage); `voyage` (plain `fetch`, `voyage-3.5-lite`, 512 dims, batch, timeout, zod) and `supabase-gte` (POST to the `embed` Edge Function, 384 dims); each in fixture mode without its env (deterministic hashed vectors: same text → same vector). `embedWithUsage` writes one `usage_events` row per call (provider `voyage` with real cost from `prices.ts`; `supabase` with cost 0 and units, so runs stay comparable). `supabase/functions/embed/index.ts` (gte-small, batch, input limits). `src/features/scout/dedupe/`: `DEDUPE_STRATEGIES = ['basic','voyage','supabase_gte']` with labels; `basic` = normalized URL + title match against recent topics and within the batch; the two embedding strategies run `basic` first, then drop items above the provider's threshold (constants, tuned by slice 8). Prices into `prices.ts` and coins-and-costs.md.
 - **Files:** `src/lib/embeddings/*`, `src/features/scout/dedupe/*`, `supabase/functions/embed/*`, `src/lib/usage/*`, `src/lib/env.ts`, `.env.example`, `tsconfig.json`, `eslint.config.mjs`, `docs/coins-and-costs.md`, `docs/architecture.md`, tests
 - **Agent:** backend
 - **Accept:**
-  - [ ] every embedding call → one `usage_events` row (memory sink test; local DB test)
-  - [ ] each strategy drops a repeated item and keeps a new one on fixtures; no network in tests
+  - [x] every embedding call → one `usage_events` row (memory sink test; local DB test)
+  - [x] each strategy drops a repeated item and keeps a new one on fixtures; no network in tests
 
 ### [ ] 4. Scout pipeline + `scout-run` task
 - **Build:** `src/features/scout/` (pure, testable): load brand → `coin_hold` (estimate 5 coins; `super_admin` skips the check) → fetch sources → dedupe with the brand's strategy → Haiku scores the rest (≤ 60 items) against niche / voice prompts with the last 20 topic titles as "already covered", structured JSON (`title`, `angle`, `score` 0–1, source indexes), in the brand's first language, Calmisu-safe prompt (no medical claims) → keep up to 5 with score ≥ 0.6 → save topics with the job id, plus their embeddings for the strategy used → `jobs.result` stats → `coin_charge` actual / `coin_release` on failure → job `succeeded` / `failed`. `src/trigger/scout/scout-run.ts` only orchestrates (job id from run id or payload, idempotency key = job id, retries, max 60 s). LLM fixture `scout-score.json`.
@@ -110,8 +110,14 @@ The owner gets fresh topic ideas for each brand without doing anything: on the b
 - Freelancer fixtures: the "AI tools developers" feed and the "new AI coding tools this week" query map to the same Google News fixture, so the query's items all drop as duplicates. Fine for dedupe tests; slice 4 may add a separate fixture. (Noted.)
 - Feeds are decoded as UTF-8 only; a declared other charset is ignored. (Recommended: fine for MVP sources.)
 
+- gte with Supabase env set but the `embed` function not served (local dev) fails over HTTP. (Decided: keep the error visible; slice 7 shows a readable message suggesting `supabase functions serve embed` or another duplicate check. No silent fixture fallback.)
+- Fixture vectors score reworded headlines ~0.45–0.6, so in fixture mode only near-identical texts pass 0.88 / 0.90; the fixture eval shows low recall. Real numbers come from `--live`. (Noted.)
+- Item embedding text = title + first 200 chars of summary, no publisher (it would pull different stories of one outlet together). (Accepted.)
+- Voyage usage is logged at list price even inside the free tier, so runs stay comparable. (Accepted.)
+
 ## Log
 | Date | Slice | Result | Notes / files |
 | --- | --- | --- | --- |
 | 2026-12-23 | 1 | done | Migration `20261223100000_topic_scout.sql`: `topics.job_id`, `topic_embeddings` (PK topic+provider, composite FK to topics, dims check 512 / 384, partial HNSW per provider, RLS select via brand / admin, no writes for authenticated), `match_brand_topics()` (service role, per-provider branch, iterative scan, `invalid_provider` / `invalid_dimensions`), `scout_schedules.run_hour / timezone / dedupe`, `jobs.result`. `src/lib/db/topics.ts`, `scout-tasks.ts` (task side), `scout.ts` (`getLastScoutRun`, server-only), `src/lib/embeddings/providers.ts`, `src/features/scout/strategies.ts`, `run-stats.ts`; ESLint blocks `@/trigger/**` and task DB modules outside `features/scout`. Tests 228/228 DB up, 136 + 92 skipped DB down. |
 | 2026-12-23 | 2 | done | `fast-xml-parser` 5.12.1. `src/lib/sources/`: `fetchRss` (RSS 2.0 / RDF / Atom), `fetchGoogleNews` (title split into `publisher`), `fetchSubreddit` (top.json, no stickied / NSFW), `fetch-text.ts` (8 s timeout incl. body, 2 MB cap, UA `auto-blog-scout/0.1`), `fetchAllSources` (parallel, 3-day window, ≤ 10 per source, URL / title dedupe, per-source failures and timings), `normalize.ts`; fixture mode = canned bodies through the same parsers, dates relative to now, near-duplicates built in. `getScoutSourcesMode()` (only `SCOUT_SOURCES=live` fetches). Tests 254/254. |
+| 2026-12-23 | 3 | done | `src/lib/embeddings/`: `EmbeddingProvider`, `voyage.ts` (voyage-3.5-lite, 512 dims, batches of 128, 15 s, zod), `supabase-gte.ts` (Edge Function `embed`, 384 dims, batches of 64), deterministic fixture vectors, `embedWithUsage` (one `usage_events` row per call: `voyage` at $0.02/1M, `supabase` at $0; none for empty input). `supabase/functions/embed/` (gte-small, excluded from tsconfig / ESLint). `src/features/scout/dedupe/`: strategy options, thresholds (0.88 / 0.90), basic, `dedupeItems` (past topics + in-batch, returns embeddings and stats), `cosineSimilarity`. `getVoyageEnv`, prices, Usage page provider labels. Docs: coins-and-costs (scout ~$0.002–0.01), architecture, setup (Voyage, Edge Functions). Tests 284/284 DB up, 191 + 93 skipped DB down. |

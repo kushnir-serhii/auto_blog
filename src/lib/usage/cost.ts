@@ -1,5 +1,6 @@
+import type { EmbeddingModelId } from "@/lib/embeddings/providers";
 import type { ModelId } from "@/lib/llm/models";
-import { LLM_PRICES, WEB_SEARCH_USD_PER_1K } from "@/lib/usage/prices";
+import { EMBEDDING_PRICES, LLM_PRICES, WEB_SEARCH_USD_PER_1K } from "@/lib/usage/prices";
 
 export type LlmCostInput = {
   model: ModelId;
@@ -19,6 +20,9 @@ export const llmCostUsd = ({ model, inputTokens, outputTokens, webSearches = 0 }
   const searches = (webSearches * WEB_SEARCH_USD_PER_1K) / 1_000;
   return roundUsd(tokens + searches);
 };
+
+export const embeddingCostUsd = ({ model, tokens }: { model: EmbeddingModelId; tokens: number }): number =>
+  roundUsd((tokens * EMBEDDING_PRICES[model].perMTok) / MTOK);
 
 // docs/coins-and-costs.md: 1 coin = $0.01 retail, retail ≈ 3× provider cost.
 export const RETAIL_MARKUP = 3;
