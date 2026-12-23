@@ -1,0 +1,93 @@
+import { randomUUID } from "node:crypto";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { STUCK_JOB_AFTER_MS } from "@/features/scout/dispatch-due-scouts";
+import { runScoutJob, SCOUT_EST_COINS } from "@/features/scout/run-scout-job";
+import type { ScoutJobDeps } from "@/features/scout/run-scout-job";
+import { SEARCH_MESSAGES, searchErrorMessage } from "@/features/scout/search-now-state";
+import type { StartScoutRunState } from "@/features/scout/search-now-state";
+import { getBrandFor } from "@/lib/db/brands";
+import { createJob, setJobStatus } from "@/lib/db/jobs";
+import { getScoutRunFor } from "@/lib/db/scout";
+import { getLatestScoutJob } from "@/lib/db/scout-tasks";
+import type { Database } from "@/lib/supabase/database.types";
+import { setUsageSink } from "@/lib/usage/record-usage";
+import { SupabaseUsageSink } from "@/lib/usage/supabase-usage-sink";
+
+// Core of the Search now action (spec 004 slice 7), testable with explicit clients:
+// - `user` is the signed-in owner's client (RLS): the brand must be theirs, so the service role never
+//   runs for someone else's brand;
+// - `admin` is the service-role client: jobs, topics, ledger and usage writes.
+// Refuses while the brand's newest scout job is queued / running and changed < 15 min ago (older =
+// stuck, like the dispatcher) and when the saved schedule has no sources.
+// With `deps.trigger` (Trigger.dev env set) the job row is created first, so polling sees it queued
+// at once, then `scout-run` is queued with the job id; otherwise the same pipeline runs inline.
+
+type DbClient = SupabaseClient<Database>;
+
+export type ScoutRunPayload = { brandId: string; jobId: string };
+
+export type StartScoutRunClients = { user: DbClient; admin: DbClient };
+
+export type StartScoutRunDeps = {
+  // Queues `scout-run` on Trigger.dev (idempotency key = job id). Unset = run inline.
+  trigger?: (payload: ScoutRunPayload) => Promise<void>;
+  // Passed to runScoutJob on the inline path (tests: no-network transports).
+  run?: ScoutJobDeps;
+  newJobId?: () => string;
+  now?: () => Date;
+};
+
+const logFailure = (step: string, error: unknown): void => {
+  // Name and message only: scout / DB / embedding errors never carry keys or request bodies.
+  const detail = error instanceof Error ? `${error.name}: ${error.message}` : "unknown error";
+  console.error(`${step} failed:`, detail);
+};
+
+const isActive = (job: { status: string; updatedAt: string }, now: Date): boolean =>
+  (job.status === "queued" || job.status === "running") && now.getTime() - Date.parse(job.updatedAt) < STUCK_JOB_AFTER_MS;
+
+export const startScoutRunFor = async (
+  clients: StartScoutRunClients,
+  ownerId: string,
+  brandId: string,
+  deps: StartScoutRunDeps = {},
+): Promise<StartScoutRunState> => {
+  const { user, admin } = clients;
+  const brand = await getBrandFor(user, ownerId, brandId);
+  if (brand.status === "not_found") return { status: "error", message: SEARCH_MESSAGES.notFound };
+  if (brand.status === "error") return { status: "error", message: brand.message };
+  if ((brand.brand.schedule?.sourceCount ?? 0) === 0) return { status: "error", message: SEARCH_MESSAGES.noSources };
+
+  const now = deps.now?.() ?? new Date();
+  const jobId = (deps.newJobId ?? randomUUID)();
+
+  try {
+    const latest = await getLatestScoutJob(admin, brandId);
+    if (latest && isActive(latest, now)) return { status: "error", message: SEARCH_MESSAGES.alreadyRunning };
+
+    if (deps.trigger) {
+      // scout-run's createJob is idempotent with the same id, so creating the row here is safe.
+      await createJob(admin, { id: jobId, ownerId, brandId, kind: "scout", estCoins: SCOUT_EST_COINS });
+      try {
+        await deps.trigger({ brandId, jobId });
+      } catch (error) {
+        await setJobStatus(admin, jobId, "failed", "trigger failed").catch(() => undefined);
+        throw error;
+      }
+      return { status: "started", jobId };
+    }
+
+    // The Next server process always writes to the same database, so pointing the module-wide usage
+    // sink at it is fine (configure-usage-sink is task-only and lint-blocked here).
+    setUsageSink(new SupabaseUsageSink(admin));
+    await runScoutJob({ brandId, ownerId, jobId }, admin, deps.run);
+  } catch (error) {
+    logFailure("startScoutRun", error);
+    return { status: "error", message: searchErrorMessage(error) };
+  }
+
+  const run = await getScoutRunFor(user, ownerId, brandId, jobId);
+  // The run finished but couldn't be read back: let the client poll it instead.
+  if (run.status !== "ok" || !run.run) return { status: "started", jobId };
+  return { status: "finished", jobId, run: run.run };
+};

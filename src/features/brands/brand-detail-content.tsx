@@ -4,7 +4,9 @@ import { BrandPageHeader } from "@/features/brands/brand-page-header";
 import { BrandUnavailable } from "@/features/brands/brand-unavailable";
 import { BrandsError } from "@/features/brands/brands-error";
 import { BrandsRetryButton } from "@/features/brands/brands-retry-button";
+import { toLastRunState } from "@/features/scout/search-now-state";
 import { getBrand } from "@/lib/db/brands";
+import { getLastScoutRun } from "@/lib/db/scout";
 
 type BrandDetailContentProps = {
   params: Promise<{ id: string }>;
@@ -15,11 +17,11 @@ type BrandDetailContentProps = {
 // owner's id is not_found from the data layer → the route's not-found.tsx.
 export const BrandDetailContent = async ({ params, searchParams }: BrandDetailContentProps) => {
   const [{ id }, { created }] = await Promise.all([params, searchParams]);
-  const result = await getBrand(id);
+  const [result, lastRun] = await Promise.all([getBrand(id), getLastScoutRun(id)]);
 
   switch (result.status) {
     case "ok":
-      return <BrandDetail brand={result.brand} created={created === "1"} />;
+      return <BrandDetail brand={result.brand} created={created === "1"} lastRun={toLastRunState(lastRun)} />;
     case "not_found":
       return notFound();
     case "not_configured":
