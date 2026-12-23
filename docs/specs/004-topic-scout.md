@@ -81,13 +81,13 @@ The owner gets fresh topic ideas for each brand without doing anything: on the b
   - [ ] with the local DB and fixtures: Search now → job succeeds → status shows the count → last run line updates; a second click while running is refused with a message
   - [ ] every state designed (idle, running, found, none found, failed, no sources, not configured); 375px, light and dark
 
-### [ ] 8. Dedupe eval
+### [x] 8. Dedupe eval
 - **Build:** labeled set `evals/dedupe/dataset.json` (~80 pairs: same story / different headline, same topic / different story, unrelated; EN and UA; wellness and freelance niches) + `pnpm eval:dedupe [--strategy <id>] [--live]`: runs each strategy, sweeps thresholds, prints precision / recall / F1, latency and cost per strategy and the best threshold; writes `evals/dedupe/results/<timestamp>.md` (git-ignored). Default fixture mode (checks the harness only); `--live` uses the real keys and is run by the owner. Cost of a live run is logged to `usage_events` only when a DB is configured, otherwise printed.
-- **Files:** `evals/dedupe/*`, `scripts/eval-dedupe.ts`, `package.json`, `.gitignore`, `docs/setup.md` (how to run live)
+- **Files:** `evals/dedupe/*`, `src/features/scout/dedupe/eval/*`, `scripts/eval-dedupe.ts`, `scripts/register-src-alias.ts`, `package.json`, `.gitignore`, `docs/setup.md` (how to run live)
 - **Agent:** backend
 - **Accept:**
-  - [ ] fixture run prints a table for all three strategies and writes the report; unit test for the metrics
-  - [ ] no network without `--live`
+  - [x] fixture run prints a table for all three strategies and writes the report; unit test for the metrics
+  - [x] no network without `--live`
 
 ## External needs
 - Voyage AI account and `VOYAGE_API_KEY` (free tier covers MVP use).
@@ -128,6 +128,10 @@ The owner gets fresh topic ideas for each brand without doing anything: on the b
 - The browser's time zone is preselected only for a schedule that doesn't exist yet or has no run hour and is off; a running schedule saved before 004 stays UTC until the owner changes it. Default run time 07:00. Chromium's "Europe/Kiev" alias maps to the listed "Europe/Kyiv". (Accepted.)
 - When Manual only is picked, run time and zone are kept as hidden fields; a tampered hidden value shows only the form-level message. (Accepted.)
 
+- Live eval cost is printed, not written to `usage_events` (writing needs an owner and a job). Deviation from the slice text. (Accepted for an owner-run script.)
+- Plain-Node scripts resolve `@/` through `scripts/register-src-alias.ts` (Node's built-in `registerHooks`, no new library). (Accepted.)
+- `--live` refuses Voyage without `VOYAGE_API_KEY` and gte without Supabase env, so a live run never silently uses fixture vectors. Fixture numbers only prove the harness; run `pnpm eval:dedupe --live` to set real thresholds. (Noted.)
+
 ## Log
 | Date | Slice | Result | Notes / files |
 | --- | --- | --- | --- |
@@ -137,3 +141,4 @@ The owner gets fresh topic ideas for each brand without doing anything: on the b
 | 2026-12-23 | 4 | done | `src/features/scout/run-scout-job.ts` (`runScoutJob`: job → hold 5 → fetch → dedupe → Haiku score ≤ 60 items → pick ≤ 5 ≥ 0.6, drop titles matching recent topics and, for embedding strategies, topic vectors near past / better topics → save topics + embeddings → stats → charge actual → succeeded; release + failed on error; resumes a crashed-after-save attempt without rescoring), `score-prompt.ts` (niche / voice, first language, no medical claims, already-covered titles), `score-schema.ts`, `pick-topics.ts`, `scout-run-error.ts` (non-retryable: brand not found, no sources, insufficient coins → `AbortTaskRunError`). `src/trigger/scout/scout-run.ts` (orchestration, step timings logged). LLM fixture `scout-score.json`. Fixture runs: 19–53 ms, ~$0.0003, 1–2 coins. Fix: `callLlm` uses `zodOutputFormat`. Tests 304/304. |
 | 2026-12-23 | 5 | done | `schedule-time.ts` (pure, client-safe: `runHours`, `scheduleCron` in local hours, `parseScheduleCron`, `effectiveRunHour` (old rows keep their UTC preset hours), `localHour`, `isValidTimeZone`, `isScheduleDue` over (previous, current] local hours, `describeRunTimes`). `dispatch-due-scouts.ts` (due brands → job id `jobIdForRun("scout:<brand>:<hour>")`, key `<brand>:<hour>`; skips already started / in progress / invalid zone; stuck jobs reported). `scout-dispatch.ts` (`schedules.task` hourly, `batchTrigger` with global idempotency keys). `getLatestScoutJob`. Tests 326/326. |
 | 2026-12-23 | 6 | done | Schedule form: cadence (Manual only / Daily / Every 12 hours / Every 6 hours), Run time 00–23 and Time zone (UTC, Kyiv, Warsaw, London, New York + browser / stored zone via `useSyncExternalStore`, no hydration mismatch) for running cadences, hint "Runs at 09:00 and 21:00, Europe/Kyiv.", Duplicate check select with hints for every cadence. Schema: `runHour`, `timezone` (`isValidTimeZone`), `dedupe`; row: generated cron + `run_hour` / `timezone` / `dedupe`; `cronToPreset` via `parseScheduleCron` (`schedule-time.ts` now owns the cadence list, no circular import). Brands list line "Daily 09:00 Europe/Kyiv · 8 sources". New: `brand-schedule-time-fields.tsx`, `brand-dedupe-field.tsx`, `use-browser-time-zone.ts`. Checked in the browser (save + reload, error, 375 / 1280, light / dark); seed schedule restored. Tests 333/333. |
+| 2026-12-23 | 8 | done | Built in a worktree in parallel with slice 6, cherry-picked. `evals/dedupe/dataset.json` (80 hand-written pairs: 25 reworded incl. 4 EN↔UK, 10 URL variants, 25 same topic / different story, 20 unrelated; 54 EN / 26 UK). `src/features/scout/dedupe/eval/` (dataset zod, metrics, threshold sweep 0.70–0.95, runner, report). `pnpm eval:dedupe [--strategy] [--threshold] [--live]` → table + `evals/dedupe/results/*.md|json` (git-ignored); `mode: "fixture"` override on embedding clients. Fixture: all strategies precision 1.00, recall 0.29 at current thresholds (URL variants only). Tests 347/347. |
