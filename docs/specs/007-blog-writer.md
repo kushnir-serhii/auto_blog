@@ -40,13 +40,13 @@ The owner turns a topic into a Calmisu blog article without leaving the dashboar
   - [x] fixture run: a draft becomes `pending_review` with schema-valid content, the topic is `used`, `usage_events` + hold / charge / release rows are written
   - [x] the prompt contains the safety rules and the delimited topic / note; invalid model output → one repair, then `failed` with coins released; a second start for a topic with a live draft is refused
 
-### [ ] 3. "Blog draft" on topics
+### [x] 3. "Blog draft" on topics
 - **Build:** `topicModuleActions` returns **Blog draft** for brands with `blog_writer` on; button → `startBlogDraftAction(topicId)` → status on the card (Writing… → "Draft ready · Open" link / error with Retry; polling on the Trigger.dev path, shared with `useScoutSearch` where it fits); a topic that already has a live draft shows "Open draft" instead. Saved and New tabs both show it; a `used` topic leaves the inbox lists (it's in Drafts).
 - **Files:** `src/features/topics/*`, `src/features/blog/actions.ts`, `src/features/blog/*` (client status)
 - **Agent:** designer
 - **Accept:**
-  - [ ] with the local DB and fixtures: Blog draft on a topic creates a draft and links to it; the refused / error states work
-  - [ ] 44px targets, results announced; 375px and 1280px, light and dark
+  - [x] with the local DB and fixtures: Blog draft on a topic creates a draft and links to it; the refused / error states work
+  - [x] 44px targets, results announced; 375px and 1280px, light and dark
 
 ### [ ] 4. Drafts queue + draft page
 - **Build:** `/drafts`: tabs **To review** (`pending_review`, also `generating` / `failed` shown with their state) / **Approved** / **Published** / **Rejected** with counts, brand filter, pagination, draft cards (title, brand, topic, word count, status, date). `/drafts/[id]`: rendered preview (Markdown → HTML with `react-markdown`, links open in a new tab, no raw HTML), frontmatter summary (description, slug, tags, FAQ, quiz CTA), **Edit** (form: title, description, slug, tags, quiz CTA, FAQ list, body textarea; zod; only `pending_review`), **Regenerate** (optional note ≤ 500 chars; a new write job on the same draft, coins shown), **Reject** (topic back to Saved), **Approve** / **Unapprove**, and a reminder line "No medical claims · check every source link before approving". States: loading, empty per tab, error with retry, not configured, generating (polls), failed (with Retry), long titles / bodies.
@@ -82,9 +82,11 @@ The owner turns a topic into a Calmisu blog article without leaving the dashboar
 - **Decided 2026-12-23 (slice 1, by the orchestrator):** Vitest runs with `maxWorkers: 2`: with more workers the local Supabase gateway failed random local-DB tests ("invalid response from the upstream server"; seen in 006 too); 2 workers passed 6 of 6 full runs (~14 s).
 - **Decided 2026-12-23 (slice 2, by the orchestrator):** a failed regenerate of a `pending_review` draft returns it to `pending_review` with its previous content and the error shown ("Regenerate failed: … Your previous draft is unchanged."); only a first write or a regenerate from `failed` ends `failed` with the topic restored. An owner's edit / approve / unapprove clears `error` (migration `20261223160000_drafts_clear_error.sql`). Heading checks skip fenced code blocks.
 - **Open (slice 2):** a long article plus a repair call can cost ~50 coins, more than the 30 held; the actual amount is charged (recommended: keep, revisit in 010).
+- **Open (slice 3):** switching tab / brand / page while a Trigger.dev draft is being written stops the card's polling; the draft still finishes and shows in Drafts (recommended: fine).
 
 ## Log
 | Date | Slice | Result | Notes / files |
 | --- | --- | --- | --- |
 | 2026-12-23 | 1 | done: `drafts` + owner_id (composite key to the brand's owner), job_id, updated_at, published_at, error, topic_status_before; one live blog draft per topic; owners only approve / unapprove / edit while pending_review (trigger), reject via `reject_draft()` (topic back to Saved); `drafts.ts` / `drafts-tasks.ts`; Blog writer available with a config form on the brand page; Vitest capped at 2 workers; 445 tests green | `supabase/migrations/20261223140000_blog_writer.sql`, `src/lib/db/drafts*.ts` (+ test), `src/lib/db/brands.ts`, `src/features/blog/{config,draft-schema,draft-status}.ts`, `src/features/brands/*`, `eslint.config.mjs`, `vitest.config.mts`, docs |
 | 2026-12-23 | 2 | done: `writeBlogDraft` (job `write`, hold 30 → Sonnet JSON → cleanup + strict schema, one repair → draft `pending_review`, topic `used`, charge actual / release), failure → `failed` (or back to review with the error on a regenerate), `blog-write` Trigger.dev task + inline path, actions `startBlogDraftAction` / `regenerateBlogDraftAction` / `getBlogDraftStatusAction`, blog fixture built from the topic; billed replies that fail validation now write `usage_events`; 472 tests green | `src/features/blog/*`, `src/trigger/blog/blog-write.ts`, `src/lib/llm/{client,run-llm-with-usage}.ts`, `src/lib/llm/fixtures/blog-article.json`, `src/lib/db/drafts*.ts`, `supabase/migrations/20261223160000_drafts_clear_error.sql`, `eslint.config.mjs`, `docs/setup.md` |
+| 2026-12-23 | 3 | done: Blog draft on topic cards (Writing… → "Draft ready for … · Open draft" notice that outlives the card, failed + Retry, refused, live draft → Open draft, 5-minute polling on the Trigger.dev path), live drafts read in one query, shared `usePoll` (Search now keeps its 2 s / 2 min); checked with Playwright on the local DB; 478 tests green | `src/features/blog/{topic-blog-*,use-blog-draft}.ts(x)`, `src/lib/use-poll.ts`, `src/features/topics/*`, `src/lib/db/drafts.ts` (+ test), `src/features/scout/use-scout-search.ts` |

@@ -2,11 +2,13 @@
 
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import type { ReactNode } from "react";
+import { draftHref, draftReadyMessage } from "@/features/blog/topic-blog-state";
+import type { TopicLiveDraftView } from "@/features/blog/topic-blog-state";
 import { setTopicStatusAction } from "@/features/topics/actions";
 import type { TopicStatusActionState } from "@/features/topics/actions";
 import { movedMessage, undoneMessage } from "@/features/topics/format";
 import type { TopicTab } from "@/features/topics/format";
-import { applyTopicChange, neighborId, topicCardId, UNDO_WINDOW_MS } from "@/features/topics/inbox-state";
+import { applyTopicChange, isTimedNotice, neighborId, topicCardId, UNDO_WINDOW_MS } from "@/features/topics/inbox-state";
 import type { InboxNotice, InboxNoticeDraft } from "@/features/topics/inbox-state";
 import type { TopicModuleAction } from "@/features/topics/module-actions";
 import { TopicCard } from "@/features/topics/topic-card";
@@ -20,6 +22,8 @@ type TopicsInboxProps = {
   now: number;
   // By brand id; empty arrays until a module is built.
   moduleActions: Record<string, readonly TopicModuleAction[]>;
+  // Live blog drafts by topic id (topics without one are absent).
+  liveDrafts: Record<string, TopicLiveDraftView>;
   // Shown when the tab has no topics (also after the last one leaves).
   empty: ReactNode;
   pagination: ReactNode;
@@ -38,7 +42,7 @@ const callAction = async (topicId: string, status: TopicTab): Promise<TopicStatu
 
 // The topic list with Save / Skip / Undo. A moved topic leaves the tab at once (useOptimistic); when
 // the action fails the transition ends without a server change, so the topic comes back by itself.
-export const TopicsInbox = ({ tab, topics, now, moduleActions, empty, pagination }: TopicsInboxProps) => {
+export const TopicsInbox = ({ tab, topics, now, moduleActions, liveDrafts, empty, pagination }: TopicsInboxProps) => {
   const [visible, applyChange] = useOptimistic(topics, applyTopicChange);
   const [notice, setNotice] = useState<InboxNotice | null>(null);
   const [paused, setPaused] = useState(false);
@@ -53,18 +57,31 @@ export const TopicsInbox = ({ tab, topics, now, moduleActions, empty, pagination
     setNotice({ ...draft, id: nextId.current });
   };
 
-  // Results clear after a few seconds (paused while hovered or focused); errors stay until dismissed.
+  // Results clear after a few seconds (paused while hovered or focused); errors and "Draft ready"
+  // stay until dismissed.
   useEffect(() => {
-    if (!notice || notice.kind === "error" || paused) return;
+    if (!notice || !isTimedNotice(notice) || paused) return;
     const timer = setTimeout(() => setNotice(null), UNDO_WINDOW_MS);
     return () => clearTimeout(timer);
   }, [notice, paused]);
 
-  const move = (topic: InboxTopic, to: TopicTab) => {
-    // Keep keyboard focus in the list: the next card, else the previous one, else the list itself.
+  // Keep keyboard focus in the list: the next card, else the previous one, else the list itself.
+  const focusNeighbor = (topic: InboxTopic) => {
     const target = neighborId(visible, topic.id);
     const element = target ? document.getElementById(topicCardId(target)) : regionRef.current;
     element?.focus();
+  };
+
+  // The draft's topic is `used` now and leaves the list on refresh; the link stays in the notice.
+  // Focus moves only if it was on that card (a Trigger.dev run can end while the owner is elsewhere).
+  const draftReady = (topic: InboxTopic, draftId: string) => {
+    const card = document.getElementById(topicCardId(topic.id));
+    if (card && document.activeElement && card.contains(document.activeElement)) focusNeighbor(topic);
+    show({ kind: "draft", message: draftReadyMessage(topic.title), href: draftHref(draftId) });
+  };
+
+  const move = (topic: InboxTopic, to: TopicTab) => {
+    focusNeighbor(topic);
 
     startTransition(async () => {
       applyChange({ type: "remove", id: topic.id });
@@ -100,7 +117,9 @@ export const TopicsInbox = ({ tab, topics, now, moduleActions, empty, pagination
               tab={tab}
               now={now}
               moduleActions={moduleActions[topic.brandId] ?? NO_ACTIONS}
+              liveDraft={liveDrafts[topic.id] ?? null}
               onMove={(to) => move(topic, to)}
+              onDraftReady={(draftId) => draftReady(topic, draftId)}
             />
           ))}
         </ul>

@@ -26,10 +26,12 @@ export const applyTopicChange = (topics: readonly InboxTopic[], change: TopicCha
   }
 };
 
-// The result line under the list. `moved` offers Undo for a few seconds.
+// The result line under the list. `moved` offers Undo for a few seconds; `draft` links the new blog
+// draft (its topic leaves the list) and stays until dismissed or replaced, like errors.
 export type InboxNotice =
   | { kind: "moved"; id: number; topic: InboxTopic; from: TopicTab; to: TopicTab; message: string }
   | { kind: "done"; id: number; message: string }
+  | { kind: "draft"; id: number; message: string; href: string }
   | { kind: "error"; id: number; message: string };
 
 // A notice before it gets its id (Omit over each member of the union).
@@ -40,6 +42,9 @@ export type InboxNoticeDraft = InboxNotice extends infer Notice
   : never;
 
 export const UNDO_WINDOW_MS = 8_000;
+
+// Notices that clear by themselves after UNDO_WINDOW_MS.
+export const isTimedNotice = (notice: InboxNotice): boolean => notice.kind === "moved" || notice.kind === "done";
 
 // The card to focus after one leaves: the next one, else the previous, else none.
 export const neighborId = (topics: readonly InboxTopic[], id: string): string | null => {

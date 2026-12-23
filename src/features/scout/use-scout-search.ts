@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useCallback, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { getScoutRunAction, startScoutRunAction } from "@/features/scout/actions";
 import { runToView, SEARCH_MESSAGES } from "@/features/scout/search-now-state";
 import type { ScoutRunPollState, SearchNowView } from "@/features/scout/search-now-state";
+import { usePoll } from "@/lib/use-poll";
 
 const POLL_INTERVAL_MS = 2_000;
 const POLL_LIMIT_MS = 2 * 60_000;
@@ -63,39 +64,30 @@ export const useScoutSearch = (): ScoutSearch => {
     setView((current) => (current.status === "running" ? current : { status: "idle" }));
   }, []);
 
-  useEffect(() => {
-    if (!poll) return;
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const deadline = Date.now() + POLL_LIMIT_MS;
+  const finish = (next: SearchNowView) => {
+    setView(next);
+    setPoll(null);
+    router.refresh();
+  };
 
-    const finish = (next: SearchNowView) => {
-      setView(next);
-      setPoll(null);
-      router.refresh();
-    };
-
-    const tick = async () => {
-      let result: ScoutRunPollState;
-      try {
-        result = await getScoutRunAction(poll.brandId, poll.jobId);
-      } catch {
-        result = { status: "error", message: CHECK_FAILED };
+  usePoll<PollTarget, ScoutRunPollState>({
+    target: poll,
+    intervalMs: POLL_INTERVAL_MS,
+    limitMs: POLL_LIMIT_MS,
+    check: (target) => getScoutRunAction(target.brandId, target.jobId),
+    onError: () => ({ status: "error", message: CHECK_FAILED }),
+    onResult: (result) => {
+      if (result.status === "error") {
+        finish({ status: "error", message: result.message });
+        return true;
       }
-      if (cancelled) return;
-      if (result.status === "error") return finish({ status: "error", message: result.message });
       const next = runToView(result.run);
-      if (next.status !== "running") return finish(next);
-      if (Date.now() >= deadline) return finish({ status: "timeout" });
-      timer = setTimeout(tick, POLL_INTERVAL_MS);
-    };
-
-    timer = setTimeout(tick, POLL_INTERVAL_MS);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [poll, router]);
+      if (next.status === "running") return false;
+      finish(next);
+      return true;
+    },
+    onTimeout: () => finish({ status: "timeout" }),
+  });
 
   return { view, busy, start, reset };
 };

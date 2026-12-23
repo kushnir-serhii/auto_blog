@@ -18,6 +18,7 @@ export const DRAFT_STATUSES = [
 
 // Statuses that hold the topic's one live blog draft (drafts_one_live_blog_per_topic).
 export const LIVE_DRAFT_STATUSES = ["generating", "pending_review", "approved"] as const satisfies readonly DraftStatus[];
+export type LiveDraftStatus = (typeof LIVE_DRAFT_STATUSES)[number];
 
 // What an owner may set: approve, unapprove (back to review) and reject.
 export const OWNER_DRAFT_STATUSES = ["pending_review", "approved", "rejected"] as const satisfies readonly DraftStatus[];

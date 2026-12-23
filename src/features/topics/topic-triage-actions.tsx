@@ -8,13 +8,15 @@ type TopicTriageActionsProps = {
   tab: TopicTab;
   // Id of the card title, so "Save" reads as "Save, <title>".
   describedBy: string;
+  // While a Blog draft is being written for this topic.
+  disabled?: boolean;
   onMove: (to: TopicTab) => void;
 };
 
 const ICONS: Record<TopicTab, LucideIcon> = { saved: BookmarkIcon, skipped: XIcon, new: InboxIcon };
 
 // Save / Skip on New, Skip / Move to New on Saved, Restore on Skipped. Full width halves on a phone.
-export const TopicTriageActions = ({ tab, describedBy, onMove }: TopicTriageActionsProps) => (
+export const TopicTriageActions = ({ tab, describedBy, disabled = false, onMove }: TopicTriageActionsProps) => (
   <div className="flex gap-2 *:flex-1 sm:*:flex-none">
     {TRIAGE_ACTIONS[tab].map((action, index) => {
       const Icon = tab === "skipped" ? Undo2Icon : ICONS[action.to];
@@ -25,6 +27,7 @@ export const TopicTriageActions = ({ tab, describedBy, onMove }: TopicTriageActi
           size="sm"
           variant={index === 0 && tab === "new" ? "default" : "outline"}
           aria-describedby={describedBy}
+          disabled={disabled}
           onClick={() => onMove(action.to)}
         >
           <Icon aria-hidden />

@@ -12,13 +12,13 @@ import {
   OWNER_DRAFT_STATUSES,
   draftMoveRefusal,
 } from "@/features/blog/draft-status";
-import type { DraftStatus, OwnerDraftStatus } from "@/features/blog/draft-status";
+import type { DraftStatus, LiveDraftStatus, OwnerDraftStatus } from "@/features/blog/draft-status";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import type { BrandResult } from "@/lib/db/brands";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/database.types";
 
-export type { DraftStatus, OwnerDraftStatus };
+export type { DraftStatus, LiveDraftStatus, OwnerDraftStatus };
 
 // Drafts queue and draft page (007), app side. Uses the cookie-bound server client, so RLS applies;
 // rows are still filtered by owner_id because admin / super_admin can read every owner's drafts. Reads
@@ -334,6 +334,38 @@ export const getTopicDraftStateFor = (
   });
 };
 
+// Live blog drafts (generating / pending_review / approved) for a page of topics, one query (slice 3:
+// the topic card shows "Writing…" or "Open draft"). Keyed by topic id; topics without one are absent.
+// Ids that aren't uuids are ignored.
+export type TopicLiveDraft = { draftId: string; status: LiveDraftStatus };
+
+const liveStatusSchema = z.enum(LIVE_DRAFT_STATUSES);
+
+export const listLiveDraftsForTopicsFor = (
+  client: DbClient,
+  ownerId: string,
+  topicIds: readonly string[],
+): Promise<CoreResult<{ drafts: Record<string, TopicLiveDraft> }>> => {
+  const ids = [...new Set(topicIds)].filter((id) => idSchema.safeParse(id).success);
+  if (ids.length === 0) return Promise.resolve({ status: "ok", drafts: {} });
+  return guard<{ drafts: Record<string, TopicLiveDraft> }>("listLiveDraftsForTopics", DRAFT_MESSAGES.loadFailed, async () => {
+    const { data, error } = await client
+      .from("drafts")
+      .select("id, topic_id, status")
+      .eq("owner_id", ownerId)
+      .eq("channel", "blog")
+      .in("topic_id", ids)
+      .in("status", LIVE_DRAFT_STATUSES);
+    if (error) throw new Error(error.message);
+    const drafts: Record<string, TopicLiveDraft> = {};
+    for (const row of data) {
+      const status = liveStatusSchema.safeParse(row.status);
+      if (status.success) drafts[row.topic_id] = { draftId: row.id, status: status.data };
+    }
+    return { status: "ok", drafts };
+  });
+};
+
 // Saves edited content (validated with draftContentSchema; field issues on failure). Only while the
 // draft is pending_review.
 export const updateDraftContentFor = (
@@ -451,6 +483,11 @@ export const getDraft = (id: string): Promise<DraftResult<{ draft: DraftDetail }
 
 export const getTopicDraftState = (topicId: string): Promise<DraftResult<{ topic: TopicDraftState }>> =>
   withContext((client, ownerId) => getTopicDraftStateFor(client, ownerId, topicId));
+
+export const listLiveDraftsForTopics = (
+  topicIds: readonly string[],
+): Promise<DraftResult<{ drafts: Record<string, TopicLiveDraft> }>> =>
+  withContext((client, ownerId) => listLiveDraftsForTopicsFor(client, ownerId, topicIds));
 
 export const updateDraftContent = (id: string, content: unknown): Promise<DraftResult<{ draft: DraftDetail }>> =>
   withContext((client, ownerId) => updateDraftContentFor(client, ownerId, id, content));

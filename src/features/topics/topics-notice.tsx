@@ -1,5 +1,6 @@
-import { CircleAlertIcon, CircleCheckIcon, Undo2Icon, XIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { CircleAlertIcon, CircleCheckIcon, FileTextIcon, Undo2Icon, XIcon } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import type { InboxNotice } from "@/features/topics/inbox-state";
 import { cn } from "@/lib/utils";
 
@@ -14,7 +15,7 @@ type TopicsNoticeProps = {
 const BOX =
   "flex min-w-0 items-center justify-between gap-3 rounded-xl bg-card py-1 pr-1 pl-4 text-sm text-card-foreground shadow-lg ring-1";
 
-// Result line ("Saved. Undo"), sticky above the bottom nav on a phone. Both live regions stay mounted
+// Result line ("Saved. Undo", "Draft ready for “…”. Open draft"), sticky above the bottom nav on a phone. Both live regions stay mounted
 // so screen readers announce each new result.
 export const TopicsNotice = ({ notice, onUndo, onDismiss, onPause }: TopicsNoticeProps) => (
   <div
@@ -36,6 +37,19 @@ export const TopicsNotice = ({ notice, onUndo, onDismiss, onPause }: TopicsNotic
               <Undo2Icon aria-hidden />
               Undo
             </Button>
+          ) : notice.kind === "draft" ? (
+            <div className="flex shrink-0 items-center">
+              <Link
+                href={notice.href}
+                className={buttonVariants({ variant: "ghost", size: "sm", className: "font-semibold text-primary" })}
+              >
+                <FileTextIcon aria-hidden />
+                Open draft
+              </Link>
+              <Button type="button" variant="ghost" size="icon" aria-label="Dismiss" onClick={onDismiss}>
+                <XIcon aria-hidden />
+              </Button>
+            </div>
           ) : (
             <Button type="button" variant="ghost" size="icon" aria-label="Dismiss" onClick={onDismiss}>
               <XIcon aria-hidden />

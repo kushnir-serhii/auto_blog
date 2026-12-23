@@ -12,7 +12,9 @@ import { TopicsStatusTabs } from "@/features/topics/topics-status-tabs";
 import { defaultSearchBrandId, parseTopicsParams, requestTime } from "@/features/topics/format";
 import { topicModuleActions } from "@/features/topics/module-actions";
 import type { TopicModuleAction } from "@/features/topics/module-actions";
+import type { TopicLiveDraftView } from "@/features/blog/topic-blog-state";
 import { listBrands } from "@/lib/db/brands";
+import { listLiveDraftsForTopics } from "@/lib/db/drafts";
 import { countInboxTopics, listInboxTopics } from "@/lib/db/topics-inbox";
 
 type TopicsContentProps = {
@@ -35,6 +37,11 @@ export const TopicsContent = async ({ searchParams }: TopicsContentProps) => {
   // listBrands never returns not_found; read it as "no brands".
   if (brands.status !== "ok" || brands.brands.length === 0) return <TopicsNoBrands />;
   if (counts.status !== "ok" || list.status !== "ok") return <TopicsBrandNotFound status={params.status} />;
+
+  // Live blog drafts for this page (one query). On failure the cards show Blog draft; a start is then
+  // refused with a link to the existing draft, so nothing is lost.
+  const live = await listLiveDraftsForTopics(list.topics.map((topic) => topic.id));
+  const liveDrafts: Record<string, TopicLiveDraftView> = live.status === "ok" ? live.drafts : {};
 
   // Read once per request, after the data reads (request-time), and passed down so the relative dates
   // match between the server render and hydration.
@@ -71,6 +78,7 @@ export const TopicsContent = async ({ searchParams }: TopicsContentProps) => {
         topics={list.topics}
         now={now}
         moduleActions={moduleActions}
+        liveDrafts={liveDrafts}
         empty={
           <TopicsEmpty
             tab={params.status}

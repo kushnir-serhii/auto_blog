@@ -40,6 +40,8 @@ const {
   getDraftFor,
   listDrafts,
   listDraftsFor,
+  listLiveDraftsForTopics,
+  listLiveDraftsForTopicsFor,
   setDraftStatus,
   setDraftStatusFor,
   updateDraftContent,
@@ -74,10 +76,12 @@ describe("drafts data access without a database", () => {
     expect(await getDraft(UNKNOWN_ID)).toEqual({ status: "not_configured" });
     expect(await updateDraftContent(UNKNOWN_ID, article("Calm"))).toEqual({ status: "not_configured" });
     expect(await setDraftStatus(UNKNOWN_ID, "approved")).toEqual({ status: "not_configured" });
+    expect(await listLiveDraftsForTopics([UNKNOWN_ID])).toEqual({ status: "not_configured" });
   });
 
   it("refuses malformed ids, statuses and content before touching the database", async () => {
     expect(await getDraftFor(offline, UNKNOWN_ID, "not-a-uuid")).toEqual({ status: "not_found" });
+    expect(await listLiveDraftsForTopicsFor(offline, UNKNOWN_ID, ["not-a-uuid"])).toEqual({ status: "ok", drafts: {} });
     expect(await setDraftStatusFor(offline, UNKNOWN_ID, "not-a-uuid", "approved")).toEqual({ status: "not_found" });
     // A caller bypassing the types: published / generating are never settable by an owner.
     expect(await setDraftStatusFor(offline, UNKNOWN_ID, UNKNOWN_ID, "published" as OwnerDraftStatus)).toEqual({
@@ -388,6 +392,30 @@ describe.skipIf(!reachable)("drafts on the local DB", () => {
       expect(await listDraftsFor(b().client, b().id, { status: "pending_review", brandId: brandA })).toEqual({
         status: "not_found",
       });
+    });
+  });
+
+  describe("live drafts for topics", () => {
+    it("maps a page of topics to their live blog draft in one read, owner only", async () => {
+      const generatingTopic = await insertTopic(brandA, "Live generating", "new");
+      const generating = await createDraft(service, { topicId: generatingTopic });
+      if (generating.status !== "created") throw new Error("not created");
+      const { topicId: readyTopic, draftId: readyId } = await readyDraft(brandA, "Live ready", "new");
+      const failedTopic = await insertTopic(brandA, "Live failed");
+      const failing = await createDraft(service, { topicId: failedTopic });
+      if (failing.status === "created") await failDraft(service, failing.draft.id, "Writer timed out.");
+      const plainTopic = await insertTopic(brandA, "No draft");
+
+      const ids = [generatingTopic, readyTopic, failedTopic, plainTopic, "not-a-uuid"];
+      expect(await listLiveDraftsForTopicsFor(a().client, a().id, ids)).toEqual({
+        status: "ok",
+        drafts: {
+          [generatingTopic]: { draftId: generating.draft.id, status: "generating" },
+          [readyTopic]: { draftId: readyId, status: "pending_review" },
+        },
+      });
+      expect(await listLiveDraftsForTopicsFor(b().client, b().id, ids)).toEqual({ status: "ok", drafts: {} });
+      expect(await listLiveDraftsForTopicsFor(a().client, a().id, [])).toEqual({ status: "ok", drafts: {} });
     });
   });
 
