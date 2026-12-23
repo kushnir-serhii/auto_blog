@@ -1,0 +1,110 @@
+# 004 — Topic Scout job
+
+**Status:** ready · **Depends on:** 002 · **Route(s):** `/brands/[id]` (schedule time form, duplicate check, "Search now", last run)
+
+## Goal
+The owner gets fresh topic ideas for each brand without doing anything: on the brand's schedule (or when they press **Search now** on the brand page) the scout reads the brand's RSS feeds, subreddits and search queries, drops what it has already suggested, lets Haiku score the rest against the brand's niche, and saves the best 3–5 as `topics` rows with a one-line angle and their sources. A run is fast (target 10–20 s) and cheap (~$0.001–0.01), and every paid call is logged in `usage_events` and charged through the coin ledger. The duplicate check has three interchangeable strategies the owner picks per brand and compares with an eval, so the cheapest one that works can win. Spec 006 shows the topics in the Topics inbox; 004 only writes them and shows a "last run" line on the brand page.
+
+## Scope
+- In: source fetchers (RSS / Atom, Google News RSS for queries, Reddit JSON) with timeouts and fixtures; three dedupe strategies (basic, Voyage embeddings, Supabase gte-small) behind one interface, selectable per brand; `topic_embeddings` + pgvector lookups; Haiku scoring with structured JSON; topics saved with sources, score and job link; run stats on the job; `scout-run` Trigger.dev task (idempotent, retried, job status, coin hold → charge / release, `usage_events`); hourly dispatcher task; schedule form with run time, time zone and duplicate check; **Search now** with run status and a "last run" line; `pnpm eval:dedupe` comparing the strategies on a labeled set.
+- Out: Topics inbox UI and Save / Skip (006); manual run with a custom prompt (006); deep research and writers (007+); Telegram alerts (005); Reddit OAuth; Claude web search tool; any real call to Trigger.dev, Claude, Voyage, Supabase cloud or a live source feed by agents (live evals are run by the owner).
+
+## Data
+- Migration `..._topic_scout.sql`:
+  - `topics.job_id uuid` → `jobs` (on delete set null) + index;
+  - `topic_embeddings (topic_id → topics on delete cascade, brand_id, provider text check in ('voyage','supabase_gte'), model text, embedding vector, created_at)`, primary key `(topic_id, provider)`, RLS like `topics` (read through the brand; writes service role only), HNSW index per provider on the cast column (`embedding::vector(512)` for voyage, `::vector(384)` for gte);
+  - `match_brand_topics(p_brand uuid, p_provider text, p_embedding vector, p_threshold float, p_limit int)` → topic ids + similarity (service role only);
+  - `scout_schedules.run_hour smallint` (0–23, null = from cron), `timezone text not null default 'UTC'` (IANA), `dedupe text not null default 'voyage'` check in (`basic`, `voyage`, `supabase_gte`);
+  - `jobs.result jsonb` (run stats: strategy, items fetched / after basic dedupe / after embedding dedupe / scored / saved, failed sources, ms per step).
+- Sources JSON stays as in 003 (`sourcesSchema`).
+- New env vars (`.env.example` + setup.md): `VOYAGE_API_KEY` (empty = Voyage fixture vectors), `SCOUT_SOURCES` (`live` | `fixture`, unset = fixture so agents, tests and CI never hit the network). The gte strategy uses the existing Supabase env (Edge Function `embed`); without Supabase env it uses fixture vectors.
+- Supabase Edge Function `supabase/functions/embed/` (Deno, `Supabase.ai.Session('gte-small')`), excluded from tsconfig / ESLint.
+- Trigger.dev tasks: `scout-run`, `scout-dispatch` (declarative schedule, hourly at :00 UTC).
+
+## Slices
+
+### [ ] 1. Scout schema + data layer
+- **Build:** migration above; regenerate types. `src/lib/db/topics.ts` (task side, service client): `insertTopics(jobId, brandId, topics[])`, `saveTopicEmbeddings(provider, model, rows)`, `findSimilarTopics(brandId, provider, embedding, threshold)`, `recentTopics(brandId, n)` (titles + source URLs, for basic dedupe and the prompt). `src/lib/db/scout.ts`: `getScoutBrand(brandId)` (prompts, languages, schedule incl. dedupe, owner), `listActiveSchedules()`, `setJobResult(jobId, result)`, `getLastScoutRun(brandId)` (cookie client: status, time, topics found, cost, stats). Lint: `src/trigger/**` and task-only modules can't be imported from app code (002 open question). Local DB tests: insert + similarity lookup per provider, other owner can't read topics or embeddings, RLS on every new table.
+- **Files:** `supabase/migrations/*`, `src/lib/supabase/database.types.ts`, `src/lib/db/topics.ts`, `src/lib/db/scout.ts`, tests, `eslint.config.mjs`, `docs/data-model.md`, `docs/setup.md`
+- **Agent:** backend
+- **Accept:**
+  - [ ] `supabase db reset` applies cleanly; types regenerated; RLS on `topic_embeddings` (checked by the RLS test)
+  - [ ] similarity lookup returns a near-identical past topic for its provider only and ignores another brand's topics
+  - [ ] tests pass with the DB down (DB suites skipped)
+
+### [ ] 2. Source fetchers
+- **Build:** `src/lib/sources/`: `fetchRss(url)`, `fetchGoogleNews(query, language)`, `fetchSubreddit(name)` → `SourceItem { title, url, summary, publishedAt, source: { kind, ref } }`, zod-validated, 8 s timeout each, generic User-Agent; `fetchAllSources(sources)` runs everything in parallel (`Promise.allSettled`), keeps items from the last 3 days, ≤ 10 per source, drops duplicate URLs / titles, and reports failures per source without failing the run. XML via `fast-xml-parser` (approved). Fixture mode (`SCOUT_SOURCES` not `live`): canned feeds from `src/lib/sources/fixtures/`. Tests on the fixtures: RSS 2.0, Atom, Google News, Reddit JSON, a broken feed, a timeout.
+- **Files:** `src/lib/sources/*`, `src/lib/env.ts`, `.env.example`, `package.json`
+- **Agent:** backend
+- **Accept:**
+  - [ ] every source kind parses its fixture; a broken or slow source is reported, the others still return
+  - [ ] no network in tests or with `SCOUT_SOURCES` unset
+
+### [ ] 3. Dedupe strategies + embedding clients
+- **Build:** `src/lib/embeddings/`: one `EmbeddingProvider` interface (`id`, `model`, `dimensions`, `embed(texts)` → vectors + usage); `voyage` (plain `fetch`, `voyage-3.5-lite`, 512 dims, batch, timeout, zod) and `supabase-gte` (POST to the `embed` Edge Function, 384 dims); each in fixture mode without its env (deterministic hashed vectors: same text → same vector). `embedWithUsage` writes one `usage_events` row per call (provider `voyage` with real cost from `prices.ts`; `supabase` with cost 0 and units, so runs stay comparable). `supabase/functions/embed/index.ts` (gte-small, batch, input limits). `src/features/scout/dedupe/`: `DEDUPE_STRATEGIES = ['basic','voyage','supabase_gte']` with labels; `basic` = normalized URL + title match against recent topics and within the batch; the two embedding strategies run `basic` first, then drop items above the provider's threshold (constants, tuned by slice 8). Prices into `prices.ts` and coins-and-costs.md.
+- **Files:** `src/lib/embeddings/*`, `src/features/scout/dedupe/*`, `supabase/functions/embed/*`, `src/lib/usage/*`, `src/lib/env.ts`, `.env.example`, `tsconfig.json`, `eslint.config.mjs`, `docs/coins-and-costs.md`, `docs/architecture.md`, tests
+- **Agent:** backend
+- **Accept:**
+  - [ ] every embedding call → one `usage_events` row (memory sink test; local DB test)
+  - [ ] each strategy drops a repeated item and keeps a new one on fixtures; no network in tests
+
+### [ ] 4. Scout pipeline + `scout-run` task
+- **Build:** `src/features/scout/` (pure, testable): load brand → `coin_hold` (estimate 5 coins; `super_admin` skips the check) → fetch sources → dedupe with the brand's strategy → Haiku scores the rest (≤ 60 items) against niche / voice prompts with the last 20 topic titles as "already covered", structured JSON (`title`, `angle`, `score` 0–1, source indexes), in the brand's first language, Calmisu-safe prompt (no medical claims) → keep up to 5 with score ≥ 0.6 → save topics with the job id, plus their embeddings for the strategy used → `jobs.result` stats → `coin_charge` actual / `coin_release` on failure → job `succeeded` / `failed`. `src/trigger/scout/scout-run.ts` only orchestrates (job id from run id or payload, idempotency key = job id, retries, max 60 s). LLM fixture `scout-score.json`.
+- **Files:** `src/features/scout/*`, `src/trigger/scout/scout-run.ts`, `src/lib/llm/fixtures/*`, `src/lib/llm/models.ts`, tests
+- **Agent:** backend
+- **Accept:**
+  - [ ] fixture run against the local DB, for each strategy: job `succeeded`, 3–5 topics with sources, embeddings for embedding strategies, `jobs.result` stats, `usage_events` for every call, ledger hold → charge
+  - [ ] a second fixture run with the same items saves no duplicates
+  - [ ] a failing step marks the job `failed`, releases the hold and rethrows; a retry reuses the same job
+
+### [ ] 5. Schedule dispatcher
+- **Build:** `isScheduleDue(schedule, now)` (pure: cadence + run hour in the schedule's time zone, DST-safe via `Intl`; "every 12 h / 6 h" start at the run hour); `src/trigger/scout/scout-dispatch.ts` (`schedules.task`, cron `0 * * * *`): lists active schedules, triggers `scout-run` for each due brand with idempotency key `<brandId>:<hour ISO>`, skips a brand whose last run is still queued / running.
+- **Files:** `src/features/scout/schedule-due.ts` (+ test), `src/trigger/scout/scout-dispatch.ts`
+- **Agent:** backend
+- **Accept:**
+  - [ ] tests: daily / 12 h / 6 h in UTC and Europe/Kyiv, both DST switches, inactive schedules never due
+  - [ ] dispatcher test with a fake trigger: due brands get exactly one run per hour
+
+### [ ] 6. Run time, time zone and duplicate check on the schedule form
+- **Build:** cadence select keeps Manual only / Daily / Every 12 hours / Every 6 hours; for running cadences a run-time select (00:00–23:00) and a time-zone select (UTC, Europe/Kyiv, Europe/Warsaw, Europe/London, America/New_York, plus the browser's zone if missing; a never-saved schedule starts on the browser's zone); hint spells out the run times ("Runs at 09:00 and 21:00, Europe/Kyiv"). "Duplicate check" select (Basic — links and titles, free · Voyage embeddings · Supabase gte-small, free) with a one-line hint each; it applies to manual runs too. `scheduleFormSchema` / `scheduleFormToRow` write `cron` (generated), `run_hour`, `timezone`, `dedupe`; brands list line reads e.g. "Daily 09:00 Europe/Kyiv · 8 sources". Existing rows read as before (run hour from the stored cron, UTC).
+- **Files:** `src/features/brands/*`, `src/lib/db/brands.ts`, tests
+- **Agent:** designer (schema / data by backend if needed)
+- **Accept:**
+  - [ ] saving writes `cron`, `run_hour`, `timezone`, `dedupe`; reload shows the same values; invalid values show a field error
+  - [ ] labels on all inputs, 44px targets, 375px and 1280px, light and dark
+
+### [ ] 7. Search now + last run
+- **Build:** on `/brands/[id]` (schedule section): **Search now** → server action: refuses while a run is queued / running for the brand, creates the job, triggers `scout-run` through Trigger.dev when `TRIGGER_SECRET_KEY` is set, otherwise runs the same pipeline inline (fixtures in local dev). Status line with `role="status"`: "Searching…" → "Found 4 new topics" (link to `/topics`) / "No new topics this time" / error with Retry; polls the job every 2 s while it runs. "Last run" line from `getLastScoutRun`: time, result, topics found, cost, duplicate check used and what it dropped ("Last run 09:00 · 4 topics · $0.002 · Voyage dropped 7 of 38"). Disabled with a reason when the brand has no sources or Supabase isn't configured.
+- **Files:** `src/features/scout/*` (actions, UI), `src/features/brands/brand-schedule-section.tsx`, `src/app/(dashboard)/brands/[id]/*`
+- **Agent:** designer (action by backend)
+- **Accept:**
+  - [ ] with the local DB and fixtures: Search now → job succeeds → status shows the count → last run line updates; a second click while running is refused with a message
+  - [ ] every state designed (idle, running, found, none found, failed, no sources, not configured); 375px, light and dark
+
+### [ ] 8. Dedupe eval
+- **Build:** labeled set `evals/dedupe/dataset.json` (~80 pairs: same story / different headline, same topic / different story, unrelated; EN and UA; wellness and freelance niches) + `pnpm eval:dedupe [--strategy <id>] [--live]`: runs each strategy, sweeps thresholds, prints precision / recall / F1, latency and cost per strategy and the best threshold; writes `evals/dedupe/results/<timestamp>.md` (git-ignored). Default fixture mode (checks the harness only); `--live` uses the real keys and is run by the owner. Cost of a live run is logged to `usage_events` only when a DB is configured, otherwise printed.
+- **Files:** `evals/dedupe/*`, `scripts/eval-dedupe.ts`, `package.json`, `.gitignore`, `docs/setup.md` (how to run live)
+- **Agent:** backend
+- **Accept:**
+  - [ ] fixture run prints a table for all three strategies and writes the report; unit test for the metrics
+  - [ ] no network without `--live`
+
+## External needs
+- Voyage AI account and `VOYAGE_API_KEY` (free tier covers MVP use).
+- Supabase: deploy the `embed` Edge Function (`supabase functions deploy embed`, owner only) to use the gte strategy in production.
+- Trigger.dev: deploy the tasks (`pnpm trigger:deploy`, owner only) and set `SUPABASE_*`, `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY`, `SCOUT_SOURCES=live` in the Trigger.dev project env; `TRIGGER_SECRET_KEY` in Vercel for Search now.
+- Apply the new migration (setup.md "Migrations to apply").
+- Run `pnpm eval:dedupe --live` with real keys to pick the strategy and thresholds.
+
+## Open questions
+- **Decided 2026-12-23:** spec moved to `ready`; all recommended answers below accepted.
+- **Decided 2026-12-23:** `topics.job_id` links a topic to its run; deleting a brand keeps its jobs and usage rows (cost history survives).
+- **Decided 2026-12-23:** `fast-xml-parser` added for RSS / Atom. Queries go to Google News RSS (free); no Claude web search tool in MVP. Reddit JSON blocked from cloud IPs is reported per source, not fatal. Live fetch only with `SCOUT_SOURCES=live`. Items from the last 3 days, ≤ 10 per source, ≤ 60 to Haiku.
+- **Decided 2026-12-23:** dedupe is selectable per brand in the UI and compared in an eval: `basic` (URL + title, free), `voyage` (`voyage-3.5-lite`, 512 dims, default), `supabase_gte` (gte-small in a Supabase Edge Function, 384 dims, free). Embedding strategies run basic first. Embeddings live in `topic_embeddings` per provider, so switching strategy keeps both histories.
+- **Decided 2026-12-23:** up to 5 topics with score ≥ 0.6 (0 is a successful run); topics in the brand's first language; hold 5 coins → charge actual / release on failure; `super_admin` never blocked.
+- **Decided 2026-12-23:** one hourly dispatcher task (whole-hour run times); run hour + time zone per schedule (short zone list + browser zone; never-saved schedules start on the browser zone; existing ones stay UTC); 12 h / 6 h start at the run hour.
+- **Decided 2026-12-23:** Search now runs inline in fixture mode without Trigger.dev env; polls every 2 s; second click while running is refused; last run line shows time, result, topics, cost and dedupe stats.
+
+## Log
+| Date | Slice | Result | Notes / files |
+| --- | --- | --- | --- |
