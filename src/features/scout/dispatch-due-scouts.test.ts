@@ -79,6 +79,8 @@ describe("dispatchDueScouts (fake DB)", () => {
       { payload: { brandId: dueKyiv, jobId: scoutJobIdForHour(dueKyiv, HOUR) }, idempotencyKey: `${dueKyiv}:${HOUR}` },
     ]);
     expect(calls.flat().some((item) => item.payload.brandId === notDue)).toBe(false);
+    // Scheduled runs never carry a focus (006): that's for Search now only.
+    expect(calls.flat().every((item) => !("focus" in item.payload))).toBe(true);
   });
 
   it("a second dispatch in the same hour produces the same job ids and keys", async () => {

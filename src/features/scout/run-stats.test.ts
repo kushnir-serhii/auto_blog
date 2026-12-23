@@ -44,6 +44,14 @@ describe("scout run stats", () => {
     expect(readScoutRunStats({ strategy: "voyage" })).toBeNull();
     expect(readScoutRunStats("garbage")).toBeNull();
   });
+
+  it("accepts an optional focus of at most 300 characters; old results without one still read", () => {
+    expect(scoutRunStatsSchema.parse({ ...stats, focus: "sleep and screens" }).focus).toBe("sleep and screens");
+    expect(readScoutRunStats({ ...stats, focus: "sleep and screens" })?.focus).toBe("sleep and screens");
+    expect(readScoutRunStats(stats)?.focus).toBeUndefined();
+    expect(scoutRunStatsSchema.safeParse({ ...stats, focus: "x".repeat(301) }).success).toBe(false);
+    expect(scoutRunStatsSchema.safeParse({ ...stats, focus: "   " }).success).toBe(false);
+  });
 });
 
 describe("dedupe providers", () => {

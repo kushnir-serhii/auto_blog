@@ -1,5 +1,6 @@
 import { AbortTaskRunError, logger, schemaTask } from "@trigger.dev/sdk";
 import { z } from "zod";
+import { focusSchema } from "@/features/scout/focus";
 import { runScoutJob } from "@/features/scout/run-scout-job";
 import { isNonRetryableScoutError } from "@/features/scout/scout-run-error";
 import { jobIdForRun } from "@/lib/db/jobs";
@@ -13,10 +14,13 @@ import { configureUsageSink } from "@/lib/usage/configure-usage-sink";
 //   `<brandId>:<UTC hour>`, global scope; Search now: the job id), so one job id never starts two runs; inside the run, retries are safe because runScoutJob is idempotent per job id.
 // - Retries: the project default (trigger.config.ts). Failures a retry can't fix (brand not found, no
 //   sources, insufficient coins) abort the run instead.
-// Logs carry step timings and counts only: no prompts, no secrets.
+// - Focus (006): Search now may pass the owner's focus (≤ 300 chars, blank = none); it is part of the
+//   payload, so every retry runs with the same focus. The dispatcher never sets it.
+// Logs carry step timings and counts only: no prompts, no secrets, no focus text.
 export const scoutRunPayloadSchema = z.object({
   brandId: z.uuid(),
   jobId: z.uuid().optional(),
+  focus: focusSchema,
 });
 
 export const scoutRunTask = schemaTask({
@@ -29,12 +33,13 @@ export const scoutRunTask = schemaTask({
     const jobId = payload.jobId ?? jobIdForRun(ctx.run.id);
 
     try {
-      const result = await runScoutJob({ brandId: payload.brandId, jobId }, configured.client, {
+      const result = await runScoutJob({ brandId: payload.brandId, jobId, focus: payload.focus }, configured.client, {
         onStep: (step, ms) => logger.info("scout step", { jobId, step, ms }),
       });
       logger.info("scout run finished", {
         jobId,
         resumed: result.resumed,
+        focused: result.stats.focus !== undefined,
         strategy: result.stats.strategy,
         fetched: result.stats.fetched,
         scored: result.stats.scored,

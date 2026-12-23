@@ -18,7 +18,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 const NOT_SIGNED_IN = "You're signed out. Sign in again.";
 const idSchema = z.uuid();
 
-export const startScoutRunAction = async (brandId: string): Promise<StartScoutRunState> => {
+// `focus` (006): optional owner text for this run only; validated in startScoutRunFor.
+export const startScoutRunAction = async (brandId: string, focus?: string): Promise<StartScoutRunState> => {
   if (!idSchema.safeParse(brandId).success) return { status: "error", message: SEARCH_MESSAGES.notFound };
   const client = await createSupabaseServerClient();
   if (!client) return { status: "error", message: SEARCH_MESSAGES.notConfigured };
@@ -38,7 +39,7 @@ export const startScoutRunAction = async (brandId: string): Promise<StartScoutRu
 
   const state = await startScoutRunFor({ user: client, admin }, user.id, brandId, {
     trigger: useTrigger ? triggerScoutRun : undefined,
-  });
+  }, { focus });
   if (state.status === "finished") revalidatePath(brandHref(brandId));
   return state;
 };

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { SOURCE_KINDS } from "@/features/brands/schemas";
+import { FOCUS_MAX } from "@/features/scout/focus";
 import { DEDUPE_STRATEGY_IDS } from "@/features/scout/strategies";
 
 // Stats of one scout run, stored in `jobs.result` (004). Written by the task (strict parse before the
@@ -31,6 +32,8 @@ export const scoutRunStatsSchema = z
     saved: count,
     failedSources: z.array(failedSourceSchema).max(100),
     ms: z.object({ fetch: ms, dedupe: ms, score: ms, save: ms, total: ms }),
+    // The owner's focus for this run (006); absent for scheduled runs and runs stored before 006.
+    focus: z.string().trim().min(1).max(FOCUS_MAX).optional(),
   })
   .refine((stats) => (stats.strategy === "basic") === (stats.afterEmbedding === null), {
     path: ["afterEmbedding"],

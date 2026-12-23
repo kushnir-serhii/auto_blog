@@ -1,3 +1,4 @@
+import { FOCUS_TOO_LONG } from "@/features/scout/focus";
 import type { ScoutRunStats } from "@/features/scout/run-stats";
 import { ScoutRunError } from "@/features/scout/scout-run-error";
 import type { DedupeStrategyId } from "@/features/scout/strategies";
@@ -19,6 +20,7 @@ export const SEARCH_MESSAGES = {
   notConfigured: "Search isn't available: Supabase isn't configured.",
   cancelled: "The search was cancelled.",
   stillRunning: "Still running — check back in a minute.",
+  focusTooLong: FOCUS_TOO_LONG,
 } as const;
 
 // Result of startScoutRunAction. `started` = queued on Trigger.dev (poll the job); `finished` = ran

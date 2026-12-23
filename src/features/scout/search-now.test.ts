@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { FOCUS_MAX } from "@/features/scout/focus";
 import type { ScoutRunStats } from "@/features/scout/run-stats";
 import { ScoutRunError } from "@/features/scout/scout-run-error";
 import {
@@ -32,6 +33,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({ createSupabaseServerClient: async () => null }));
 
 const { startScoutRunFor } = await import("@/features/scout/start-scout-run");
+const { scoutRunPayloadSchema } = await import("@/trigger/scout/scout-run");
 
 const ENV_VARS = [
   "ANTHROPIC_API_KEY",
@@ -305,5 +307,72 @@ describe.skipIf(!reachable)("startScoutRunFor on the local DB (fixture mode)", (
       status: "error",
       message: SEARCH_MESSAGES.alreadyRunning,
     });
+  });
+
+  // Focus (006). These run on the freelancer brand without saved sources.
+  const clearSources = async (brandId: string) => {
+    const { error } = await service.from("scout_schedules").update({ sources: { rss: [], subreddits: [], queries: [] } }).eq("brand_id", brandId);
+    if (error) throw new Error(error.message);
+  };
+
+  it("refuses a focus over 300 characters with a readable message and creates no job", async () => {
+    const before = await scoutJobs(freelancer);
+    const triggered: ScoutRunPayload[] = [];
+    const result = await startScoutRunFor(
+      clients(),
+      owner().id,
+      freelancer,
+      { run: runDeps, trigger: async (payload) => void triggered.push(payload) },
+      { focus: "x".repeat(FOCUS_MAX + 1) },
+    );
+    expect(result).toEqual({ status: "error", message: SEARCH_MESSAGES.focusTooLong });
+    expect(SEARCH_MESSAGES.focusTooLong).toBe("Keep the focus to 300 characters or fewer.");
+    expect(triggered).toEqual([]);
+    expect(await scoutJobs(freelancer)).toHaveLength(before.length);
+  });
+
+  it("treats a blank focus as none: a brand without sources is still refused", async () => {
+    await clearSources(freelancer);
+    expect(await startScoutRunFor(clients(), owner().id, freelancer, { run: runDeps }, { focus: "   " })).toEqual({
+      status: "error",
+      message: SEARCH_MESSAGES.noSources,
+    });
+  });
+
+  it("runs a focus search inline for a brand without saved sources and stores the focus", async () => {
+    await clearSources(freelancer);
+    const result = await startScoutRunFor(clients(), owner().id, freelancer, { run: runDeps }, { focus: "  pricing freelance projects " });
+    expect(result.status).toBe("finished");
+    if (result.status !== "finished") return;
+    expect(result.run).toMatchObject({ status: "succeeded" });
+    expect(result.run.stats?.focus).toBe("pricing freelance projects");
+    const row = await service.from("jobs").select("result").eq("id", result.jobId).single();
+    expect(row.data?.result).toMatchObject({ focus: "pricing freelance projects" });
+  }, 30_000);
+
+  it("passes the trimmed focus in the scout-run payload, so retries reuse it", async () => {
+    const calls: ScoutRunPayload[] = [];
+    const jobId = randomUUID();
+    const result = await startScoutRunFor(
+      clients(),
+      owner().id,
+      freelancer,
+      { trigger: async (payload) => void calls.push(payload), newJobId: () => jobId },
+      { focus: " sleep and screens " },
+    );
+    expect(result).toEqual({ status: "started", jobId });
+    expect(calls).toEqual([{ brandId: freelancer, jobId, focus: "sleep and screens" }]);
+    expect(scoutRunPayloadSchema.parse(calls[0])).toEqual(calls[0]);
+    await setJobStatus(service, jobId, "failed", "test cleanup");
+  });
+});
+
+describe("scout-run payload", () => {
+  it("accepts an optional focus, drops a blank one and rejects one over 300 characters", () => {
+    const brandId = randomUUID();
+    expect(scoutRunPayloadSchema.parse({ brandId })).toEqual({ brandId });
+    expect(scoutRunPayloadSchema.parse({ brandId, focus: "  " }).focus).toBeUndefined();
+    expect(scoutRunPayloadSchema.parse({ brandId, focus: " sleep " }).focus).toBe("sleep");
+    expect(scoutRunPayloadSchema.safeParse({ brandId, focus: "x".repeat(FOCUS_MAX + 1) }).success).toBe(false);
   });
 });
