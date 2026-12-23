@@ -19,7 +19,7 @@ The single source of truth for what is done, what is next, and in which order. `
 | 003 | [Brands + scout schedules (dashboard)](specs/003-brands-schedules.md) | 1 | done | 002 |
 | 004 | [Topic Scout job](specs/004-topic-scout.md) | 1 | done | 002 |
 | 005 | Telegram bot: chat link, alerts, Save / Skip (out of MVP) | 6 | not written | 004, 006 |
-| 006 | [Topics inbox in the dashboard](specs/006-topics-inbox.md) | 1 | in-progress | 003, 004 |
+| 006 | [Topics inbox in the dashboard](specs/006-topics-inbox.md) | 1 | done | 003, 004 |
 | 007 | Blog writer + approval queue + Octokit publish | 2 | not written | 006 |
 | 008 | Instagram post + image gen + Graph API publish | 3 | not written | 007 |
 | 009 | Video (Remotion, optional AI b-roll) | 4 | not written | 008 |
