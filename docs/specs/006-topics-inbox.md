@@ -41,13 +41,13 @@ The owner opens **Topics** (on a phone too) and sees what the scout found for ev
   - [x] fixture run with a focus: the prompt contains it, an extra query source is fetched, `jobs.result.focus` is stored; without focus nothing changes (existing tests pass)
   - [x] focus over 300 chars or blank-only is rejected / treated as none with a readable message
 
-### [ ] 4. Search with a focus on the Topics page
+### [x] 4. Search with a focus on the Topics page
 - **Build:** a "Search for topics" panel on `/topics` (collapsed behind a button on mobile): brand select (defaults to the brand filter, else the first brand), optional **Focus** textarea (≤ 300 chars, counter, hint "Steers this search only, e.g. 'sleep and screens'"), **Search** button → `startScoutRunAction(brandId, focus)`; same status flow as the brand page (Searching… → Found N new topics / none / error with Retry, polling on the Trigger.dev path); on finish the New tab refreshes and new topics show first. The brand page Search now keeps working without focus. The brand page last-run line shows `Focus: "…"` when a run had one.
 - **Files:** `src/features/topics/*`, `src/features/scout/*`, `src/app/(dashboard)/topics/*`
 - **Agent:** designer
 - **Accept:**
-  - [ ] with the local DB and fixtures: a search with a focus finishes and the New tab shows the new topics; the refused / no-brand / error states work
-  - [ ] labels, counter announced politely, 44px targets; 375px and 1280px, light and dark
+  - [x] with the local DB and fixtures: a search with a focus finishes and the New tab shows the new topics; the refused / no-brand / error states work
+  - [x] labels, counter announced politely, 44px targets; 375px and 1280px, light and dark
 
 ## External needs
 - None new. Apply the new migration (setup.md "Migrations to apply"). Everything from 004 still applies (see setup.md "Owner checklist").
@@ -57,6 +57,7 @@ The owner opens **Topics** (on a phone too) and sees what the scout found for ev
 - **Open (slice 1):** when the `scout-run` task's own `createJob` loses the one-active-run race (23505), Trigger.dev retries it; could be made non-retryable.
 - **Open (slice 2):** tab counts update when the server replies, not optimistically (fast on the local DB).
 - **Open (slice 3):** a saved Google News query is capped at 200 chars, a focus at 300; the focus query is fine with Google News and the stored source fields allow 2,000.
+- **Open (slice 4):** for a brand with no sources the hint "Add a focus to search." stays after a focus is typed; `startScoutRunAction` revalidates only the brand page (the Topics page refreshes through `router.refresh()`).
 - **Open (slice 1):** `topics_update_own` still lets an owner edit other topic columns (title, angle) through the API; existing behaviour, not used by the UI.
 
 ## Log
@@ -65,3 +66,4 @@ The owner opens **Topics** (on a phone too) and sees what the scout found for ev
 | 2026-12-23 | 1 | done: partial unique index + `used` guard trigger, `topics-inbox.ts` (list / counts / set status), stuck jobs failed before a new run in Search now and the dispatcher, 23505 → "already running"; 377 tests green | `supabase/migrations/20261223120000_one_scout_run_per_brand.sql`, `src/lib/db/topics-inbox.ts` (+ test), `src/lib/db/jobs.ts`, `src/lib/db/scout-tasks.ts`, `src/features/scout/start-scout-run.ts`, `src/features/scout/dispatch-due-scouts.ts` (+ tests), `docs/data-model.md`, `docs/setup.md` |
 | 2026-12-23 | 2 | done: `/topics` with New / Saved / Skipped tabs + counts, brand filter, pagination, topic cards with sources ("+N more"), optimistic Save / Skip / Move to New / Restore with announced Undo (8 s, pauses on hover / focus), module-action slot (empty until 007), all states; checked with Playwright on the local DB at 375 / 1280, light / dark; 397 tests green | `src/app/(dashboard)/topics/{page,loading,error}.tsx`, `src/features/topics/*` |
 | 2026-12-23 | 3 | done: `focus.ts` (≤ 300, blank = none, extra Google News query), focus in a delimited prompt block that only steers the pick, stored in `jobs.result.focus`, passed through Search now and the `scout-run` payload (not the dispatcher); a focus counts as a source; 412 tests green | `src/features/scout/{focus,run-scout-job,run-stats,score-prompt,start-scout-run,search-now-state,actions}.ts` (+ tests), `src/trigger/scout/scout-run.ts` |
+| 2026-12-23 | 4 | done: "Search for topics" panel on `/topics` (brand select, optional focus with counter announced near the limit, collapsed on mobile), shared `useScoutSearch` hook (brand page Search now uses it too), "Show new topics" link when the new topics aren't on screen, New empty state opens the panel, last-run line shows `Focus: "…"`; checked with Playwright on the local DB; 415 tests green | `src/features/scout/{use-scout-search.ts,search-now.tsx,search-now-status.tsx,search-now-state.ts}`, `src/features/topics/{topics-search-panel,topics-search-link}.tsx`, `open-topics-search.ts`, `format.ts`, `topics-content.tsx`, `topics-empty.tsx`, `topics-skeleton.tsx` (+ tests) |

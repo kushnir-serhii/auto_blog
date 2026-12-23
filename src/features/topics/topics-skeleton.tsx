@@ -2,9 +2,19 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 const CARDS = 4;
 
-// Same footprint as TopicsContent: tabs + brand filter, then topic cards.
+// Same footprint as TopicsContent: search (a button on mobile, the panel from sm up), tabs + brand
+// filter, then topic cards.
 export const TopicsSkeleton = () => (
   <div aria-hidden="true" className="flex flex-col gap-4">
+    <Skeleton className="h-touch w-full rounded-lg sm:hidden" />
+    <div className="hidden flex-col gap-4 rounded-xl bg-card p-4 ring-1 ring-foreground/10 sm:flex">
+      <Skeleton className="h-5 w-36" />
+      <div className="flex flex-col gap-4 md:flex-row">
+        <Skeleton className="h-touch w-full rounded-lg md:w-56" />
+        <Skeleton className="h-20 w-full flex-1 rounded-lg" />
+      </div>
+      <Skeleton className="h-touch w-28 rounded-lg" />
+    </div>
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <Skeleton className="h-13 w-full rounded-xl sm:w-80" />
       <Skeleton className="h-touch w-full rounded-lg sm:w-72" />

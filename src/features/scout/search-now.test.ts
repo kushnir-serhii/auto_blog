@@ -6,6 +6,8 @@ import { ScoutRunError } from "@/features/scout/scout-run-error";
 import {
   describeRunError,
   formatDedupeSummary,
+  FOCUS_SHOWN_MAX,
+  formatFocus,
   formatFound,
   formatLastRun,
   runToView,
@@ -100,6 +102,20 @@ describe("last run line", () => {
       "Last run failed Dec 23, 09:00 UTC: Not enough coins for a search.",
     );
     expect(formatLastRun(run({ status: "cancelled" }))).toBe("Last run cancelled Dec 23, 09:00 UTC.");
+  });
+
+  it("adds the run's focus, cut at a word when it's long", () => {
+    expect(formatLastRun(run({ stats: stats({ focus: "sleep and screens" }) }))).toBe(
+      'Last run Dec 23, 09:00 UTC · 4 topics · $0.0003 · Voyage dropped 7 of 38 · Focus: "sleep and screens"',
+    );
+    expect(formatFocus("sleep\n  and   screens")).toBe('Focus: "sleep and screens"');
+    const long = formatFocus(`${"word ".repeat(40)}end`);
+    expect(long.startsWith('Focus: "word word')).toBe(true);
+    expect(long.endsWith('word…"')).toBe(true);
+    expect(long.length).toBeLessThanOrEqual(FOCUS_SHOWN_MAX + 'Focus: ""'.length);
+    const noSpaces = formatFocus("x".repeat(FOCUS_MAX));
+    expect(noSpaces).toBe(`Focus: "${"x".repeat(FOCUS_SHOWN_MAX - 1)}…"`);
+    expect(formatFocus("x".repeat(FOCUS_SHOWN_MAX))).toBe(`Focus: "${"x".repeat(FOCUS_SHOWN_MAX)}"`);
   });
 
   it("summarises each duplicate check against everything fetched", () => {

@@ -1,4 +1,3 @@
-import { BRANDS_PATH, brandHref } from "@/features/brands/format";
 import type { InboxStatus, TopicSource } from "@/lib/db/topics-inbox";
 
 // Topics inbox (006) URL state and labels. Pure: no server-only imports (types only from the data
@@ -50,12 +49,35 @@ export const topicsHref = ({ status = "new", brandId = null, page = 1 }: Partial
   return search ? `${TOPICS_PATH}?${search}` : TOPICS_PATH;
 };
 
-// Search now lives on the brand page (until 006 slice 4 adds search here): the filtered brand, the
-// only brand, or the brand list.
-export const searchHref = (brandId: string | null, brandIds: readonly string[]): string => {
-  if (brandId && brandIds.includes(brandId)) return brandHref(brandId);
-  const [only, ...rest] = brandIds;
-  return only && rest.length === 0 ? brandHref(only) : BRANDS_PATH;
+// Search panel (006 slice 4) ---------------------------------------------------------------------------
+
+// Id of the "Search for topics" panel (the New tab's empty state links to it).
+export const TOPICS_SEARCH_ID = "topics-search";
+
+// The panel's brand: the filtered brand, else the first one.
+export const defaultSearchBrandId = (brandId: string | null, brandIds: readonly string[]): string | null =>
+  brandId && brandIds.includes(brandId) ? brandId : (brandIds[0] ?? null);
+
+// Where a finished search's topics show. null = already on screen (New tab, page 1, all brands or the
+// searched brand), so the refreshed list is enough. Else the New tab, filtered to the searched brand
+// when a brand filter is on.
+export const newTopicsHref = (view: TopicsParams, searchedBrandId: string): string | null => {
+  const onScreen = view.status === "new" && view.page === 1 && (view.brandId === null || view.brandId === searchedBrandId);
+  if (onScreen) return null;
+  return topicsHref({ brandId: view.brandId === null ? null : searchedBrandId });
+};
+
+// Visible focus counter: "120 / 300".
+export const focusCounter = (length: number, max: number): string => `${length} / ${max}`;
+
+// Announced (politely, debounced) only near the limit, so typing doesn't chatter.
+export const FOCUS_ANNOUNCE_LEFT = 50;
+
+export const focusLeftMessage = (length: number, max: number): string => {
+  const left = Math.max(0, max - length);
+  if (left > FOCUS_ANNOUNCE_LEFT) return "";
+  if (left === 0) return "Character limit reached.";
+  return `${left} ${left === 1 ? "character" : "characters"} left.`;
 };
 
 // Triage ------------------------------------------------------------------------------------------------

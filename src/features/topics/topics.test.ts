@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  defaultSearchBrandId,
+  focusCounter,
+  focusLeftMessage,
   formatExactUtc,
   formatRelativeDate,
   formatScore,
   movedMessage,
   moreSourcesLabel,
+  newTopicsHref,
   parseTopicsParams,
-  searchHref,
   sourceView,
   topicsHref,
   TRIAGE_ACTIONS,
@@ -64,13 +67,31 @@ describe("topicsHref", () => {
   });
 });
 
-describe("searchHref", () => {
-  it("goes to the filtered brand, the only brand, or the brand list", () => {
-    expect(searchHref(BRAND, [BRAND, OTHER])).toBe(`/brands/${BRAND}`);
-    expect(searchHref(null, [OTHER])).toBe(`/brands/${OTHER}`);
-    expect(searchHref(null, [BRAND, OTHER])).toBe("/brands");
-    expect(searchHref("unknown", [BRAND, OTHER])).toBe("/brands");
-    expect(searchHref(null, [])).toBe("/brands");
+describe("search panel", () => {
+  it("defaults to the filtered brand, else the first one", () => {
+    expect(defaultSearchBrandId(OTHER, [BRAND, OTHER])).toBe(OTHER);
+    expect(defaultSearchBrandId(null, [BRAND, OTHER])).toBe(BRAND);
+    expect(defaultSearchBrandId("unknown", [BRAND, OTHER])).toBe(BRAND);
+    expect(defaultSearchBrandId(null, [])).toBeNull();
+  });
+
+  it("links to the new topics only when they aren't on screen", () => {
+    const view = { status: "new" as const, brandId: null, page: 1 };
+    expect(newTopicsHref(view, BRAND)).toBeNull();
+    expect(newTopicsHref({ ...view, brandId: BRAND }, BRAND)).toBeNull();
+    expect(newTopicsHref({ ...view, page: 2 }, BRAND)).toBe("/topics");
+    expect(newTopicsHref({ ...view, status: "saved" }, BRAND)).toBe("/topics");
+    expect(newTopicsHref({ ...view, status: "skipped", brandId: BRAND, page: 3 }, BRAND)).toBe(`/topics?brand=${BRAND}`);
+    expect(newTopicsHref({ ...view, brandId: OTHER }, BRAND)).toBe(`/topics?brand=${BRAND}`);
+  });
+
+  it("counts the focus and speaks only near the limit", () => {
+    expect(focusCounter(120, 300)).toBe("120 / 300");
+    expect(focusLeftMessage(0, 300)).toBe("");
+    expect(focusLeftMessage(249, 300)).toBe("");
+    expect(focusLeftMessage(250, 300)).toBe("50 characters left.");
+    expect(focusLeftMessage(299, 300)).toBe("1 character left.");
+    expect(focusLeftMessage(300, 300)).toBe("Character limit reached.");
   });
 });
 

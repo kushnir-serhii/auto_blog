@@ -7,8 +7,9 @@ import { TopicsNoBrands } from "@/features/topics/topics-no-brands";
 import { TopicsNotConfigured } from "@/features/topics/topics-not-configured";
 import { TopicsPagination } from "@/features/topics/topics-pagination";
 import { TopicsRetryButton } from "@/features/topics/topics-retry-button";
+import { TopicsSearchPanel } from "@/features/topics/topics-search-panel";
 import { TopicsStatusTabs } from "@/features/topics/topics-status-tabs";
-import { parseTopicsParams, requestTime, searchHref } from "@/features/topics/format";
+import { defaultSearchBrandId, parseTopicsParams, requestTime } from "@/features/topics/format";
 import { topicModuleActions } from "@/features/topics/module-actions";
 import type { TopicModuleAction } from "@/features/topics/module-actions";
 import { listBrands } from "@/lib/db/brands";
@@ -47,9 +48,12 @@ export const TopicsContent = async ({ searchParams }: TopicsContentProps) => {
     ]),
   );
   const showFilter = brands.brands.length > 1 || filtered !== null;
+  const searchBrands = brands.brands.map(({ id, name, schedule }) => ({ id, name, sourceCount: schedule?.sourceCount ?? 0 }));
+  const searchBrandId = defaultSearchBrandId(params.brandId, brandIds);
 
   return (
     <div className="flex flex-col gap-4">
+      <TopicsSearchPanel brands={searchBrands} defaultBrandId={searchBrandId} view={params} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <TopicsStatusTabs active={params.status} brandId={params.brandId} counts={counts.counts} />
         {showFilter ? (
@@ -71,7 +75,6 @@ export const TopicsContent = async ({ searchParams }: TopicsContentProps) => {
           <TopicsEmpty
             tab={params.status}
             brand={filtered ? { id: filtered.id, name: filtered.name } : null}
-            searchHref={searchHref(params.brandId, brandIds)}
           />
         }
         pagination={

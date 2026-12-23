@@ -4,15 +4,19 @@ import { Button } from "@/components/ui/button";
 import { formatFound, SEARCH_MESSAGES } from "@/features/scout/search-now-state";
 import type { SearchNowView } from "@/features/scout/search-now-state";
 
+export type FoundLink = { href: string; label: string };
+
 type SearchNowStatusProps = {
   view: SearchNowView;
   onRetry: () => void;
+  // Link next to "Found N new topics"; null = none (the new topics are already on screen).
+  foundLink?: FoundLink | null;
 };
 
-const TOPICS_PATH = "/topics";
+const OPEN_TOPICS: FoundLink = { href: "/topics", label: "Open Topics" };
 
 // Status line under Search now. Both live regions stay mounted so screen readers announce changes.
-export const SearchNowStatus = ({ view, onRetry }: SearchNowStatusProps) => (
+export const SearchNowStatus = ({ view, onRetry, foundLink = OPEN_TOPICS }: SearchNowStatusProps) => (
   <>
     <div role="alert" className="empty:hidden">
       {view.status === "error" ? (
@@ -39,12 +43,14 @@ export const SearchNowStatus = ({ view, onRetry }: SearchNowStatusProps) => (
         <p className="flex flex-wrap items-center gap-x-2 text-sm">
           <CircleCheckIcon aria-hidden className="size-4 shrink-0 text-accent-foreground" />
           <span className="tabular-nums">{formatFound(view.count)}</span>
-          <Link
-            href={TOPICS_PATH}
-            className="inline-flex min-h-touch items-center font-medium text-primary underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
-          >
-            Open Topics
-          </Link>
+          {foundLink ? (
+            <Link
+              href={foundLink.href}
+              className="inline-flex min-h-touch items-center font-medium text-primary underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              {foundLink.label}
+            </Link>
+          ) : null}
         </p>
       ) : null}
       {view.status === "none" ? <p className="text-sm text-muted-foreground">No new topics this time.</p> : null}

@@ -97,9 +97,23 @@ export const describeRunError = (error: string | null): string => {
   return text.length > SHORT_ERROR_MAX ? `${text.slice(0, SHORT_ERROR_MAX - 1).trimEnd()}…` : text;
 };
 
+// Longest focus shown in the last-run line; the rest is cut at a word with "…".
+export const FOCUS_SHOWN_MAX = 60;
+
+// `Focus: "sleep and screens"`. Whitespace is collapsed, so a multi-line focus stays on one line.
+export const formatFocus = (focus: string): string => {
+  const text = focus.replace(/\s+/g, " ").trim();
+  if (text.length <= FOCUS_SHOWN_MAX) return `Focus: "${text}"`;
+  const cut = text.slice(0, FOCUS_SHOWN_MAX - 1);
+  const space = cut.lastIndexOf(" ");
+  const head = space >= FOCUS_SHOWN_MAX / 2 ? cut.slice(0, space) : cut;
+  return `Focus: "${head.trimEnd()}…"`;
+};
+
 const runTime = (run: LastScoutRun): string => `${formatDateTime(run.createdAt)} UTC`;
 
-// "Last run Dec 23, 09:00 UTC · 4 topics · $0.0003 · Voyage dropped 7 of 38 · 2 sources failed".
+// "Last run Dec 23, 09:00 UTC · 4 topics · $0.0003 · Voyage dropped 7 of 38 · 2 sources failed",
+// then `Focus: "…"` when the run had one (006).
 export const formatLastRun = (run: LastScoutRun | null): string => {
   if (!run) return "No searches yet.";
   switch (run.status) {
@@ -116,6 +130,7 @@ export const formatLastRun = (run: LastScoutRun | null): string => {
         parts.push(formatDedupeSummary(run.stats));
         const failed = run.stats.failedSources.length;
         if (failed > 0) parts.push(`${plural(failed, "source", "sources")} failed`);
+        if (run.stats.focus) parts.push(formatFocus(run.stats.focus));
       }
       return parts.join(" · ");
     }

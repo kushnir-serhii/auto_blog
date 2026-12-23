@@ -1,24 +1,23 @@
 import Link from "next/link";
-import { BookmarkIcon, InboxIcon, SearchIcon, XIcon } from "lucide-react";
+import { BookmarkIcon, InboxIcon, XIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { topicsHref } from "@/features/topics/format";
 import type { TopicTab } from "@/features/topics/format";
+import { TopicsSearchLink } from "@/features/topics/topics-search-link";
 
 type TopicsEmptyProps = {
   tab: TopicTab;
   // The filtered brand; null = all brands.
   brand: { id: string; name: string } | null;
-  // Where Search now lives (the brand page until slice 4 adds search to this page).
-  searchHref: string;
 };
 
 const COPY: Record<TopicTab, { icon: LucideIcon; title: string; description: string }> = {
   new: {
     icon: InboxIcon,
     title: "No new topics",
-    description: "New topics land here after a scheduled run or a search.",
+    description: "New topics land here after a scheduled run or a search above.",
   },
   saved: {
     icon: BookmarkIcon,
@@ -33,7 +32,7 @@ const COPY: Record<TopicTab, { icon: LucideIcon; title: string; description: str
 };
 
 // Empty tab, per status; with a brand filter it names the brand and offers "Show all brands".
-export const TopicsEmpty = ({ tab, brand, searchHref }: TopicsEmptyProps) => {
+export const TopicsEmpty = ({ tab, brand }: TopicsEmptyProps) => {
   const copy = COPY[tab];
   const title = brand ? `${copy.title} for ${brand.name}` : copy.title;
 
@@ -45,12 +44,7 @@ export const TopicsEmpty = ({ tab, brand, searchHref }: TopicsEmptyProps) => {
       action={
         <>
           {tab === "new" ? (
-            <Button asChild>
-              <Link href={searchHref}>
-                <SearchIcon aria-hidden />
-                Search for topics
-              </Link>
-            </Button>
+            <TopicsSearchLink />
           ) : (
             <Button asChild variant="outline">
               <Link href={topicsHref({ brandId: brand?.id ?? null })}>Go to New</Link>
