@@ -13,6 +13,7 @@
     "db:start": "supabase start",
     "db:stop": "supabase stop",
     "db:owner": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/db-owner.ts",
+    "eval:dedupe": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local --import ./scripts/register-src-alias.ts scripts/eval-dedupe.ts",
     "db:types": "supabase gen types typescript --local > src/lib/supabase/database.types.ts",
     "trigger:dev": "pnpm dlx trigger.dev@4.9.10 dev",
     "trigger:deploy": "pnpm dlx trigger.dev@4.9.10 deploy"

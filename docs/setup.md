@@ -49,3 +49,13 @@ Owner only; agents never deploy or call them.
 | Function | Spec | What it does | Deploy | Local |
 | --- | --- | --- | --- | --- |
 | `embed` | 004 | gte-small embeddings (384 dims, `Supabase.ai.Session`) for the `supabase_gte` duplicate check; POST `{ input: string[] }` (1–64 texts, ≤ 2,000 chars each) → `{ embeddings }` | `pnpm exec supabase functions deploy embed` | `pnpm exec supabase functions serve embed` (while the local stack runs) |
+
+## Dedupe eval (`pnpm eval:dedupe`)
+Compares the three duplicate checks (`basic`, `voyage`, `supabase_gte`) on the labeled pairs in `evals/dedupe/dataset.json` (80 hand-written EN / UK pairs: same story reworded, same link with tracking / `www` / trailing-slash variants, same topic but a different story, unrelated). Spec 004 slice 8.
+
+- `pnpm eval:dedupe` — fixture mode: every provider uses hashed fixture vectors even when keys are set, no network. It checks the harness only; its thresholds mean nothing.
+- `pnpm eval:dedupe --live` — **owner only**, real embeddings. Needs `VOYAGE_API_KEY` for `voyage`, and `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_ANON_KEY` with the `embed` Edge Function reachable for `supabase_gte` (deployed, or `pnpm exec supabase functions serve embed` next to the local stack). The script reads `.env.local` and refuses to start when a chosen strategy's env is missing. One run embeds ~150 short texts per strategy (~4k tokens ≈ $0.0001 on Voyage, $0 on gte).
+- `--strategy <id>` (repeatable; default all three), `--threshold <0..1>` (report at that value instead of the best one).
+- Live cost is **printed, not written to `usage_events`** (the eval has no job or owner to attach it to; deviation from the spec's "logged when a DB is configured").
+
+Reading the report: the terminal table and `evals/dedupe/results/<timestamp>.md` (+ `.json`, git-ignored) show per strategy the `current` row (the value in `DEDUPE_THRESHOLDS`) and the `best` row (highest F1 over 0.70–0.95, tie → higher precision), with precision / recall / F1 / accuracy, TP/FP/FN/TN, embedding latency, tokens and cost; then per-kind rates (recall for the duplicate kinds, false-positive rate for "same topic" and "unrelated") and the full sweep. A false positive drops a genuinely new topic, so prefer a threshold with a low "same topic" FP rate even at a little less recall. To adopt a value, change `DEDUPE_THRESHOLDS` in `src/features/scout/dedupe/dedupe-thresholds.ts` (run `pnpm test`); to switch a brand's strategy, use its Duplicate check select.

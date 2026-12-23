@@ -1,0 +1,1280 @@
+{
+  "version": 1,
+  "description": "Labeled pairs for the scout duplicate check (spec 004 slice 8). Hand-written; outlets and links are fictional. `lang` is the language of `a`; reworded-22..25 are cross-language pairs (a in Ukrainian, b in English).",
+  "pairs": [
+    {
+      "id": "reworded-01",
+      "a": {
+        "title": "Ten-minute evening walks linked to calmer sleep, new survey finds",
+        "summary": "A survey of 4,000 adults found that people who walked for ten minutes after dinner reported falling asleep faster.",
+        "url": "https://calmnotes.example.com/evening-walks-sleep-survey"
+      },
+      "b": {
+        "title": "Short walk after dinner may help you fall asleep faster, survey says",
+        "summary": "Adults who took a brief post-dinner stroll said they fell asleep more quickly, according to a 4,000-person survey.",
+        "url": "https://dailywell.example.org/news/post-dinner-walk-sleep"
+      },
+      "label": "duplicate",
+      "kind": "same_story_reworded",
+      "lang": "en",
+      "niche": "wellness"
+    },
+    {
+      "id": "reworded-02",
+      "a": {
+        "title": "Workplace burnout hits record high among young employees",
+        "summary": "A new annual report says burnout among workers under 30 reached its highest level since tracking began.",
+        "url": "https://workwell.example.com/burnout-record-young-workers"
+      },
+      "b": {
+        "title": "Gen Z workers report more burnout than ever, annual report shows",
+        "summary": "Employees under 30 are more burned out than in any previous year of the report.",
+        "url": "https://peoplebrief.example.net/gen-z-burnout-report"
+      },
+      "label": "duplicate",
+      "kind": "same_story_reworded",
+      "lang": "en",
+      "niche": "wellness"
+    },
+    {
+      "id": "reworded-03",
+      "a": {
+        "title": "Phone-free bedrooms: families try a screen curfew for better rest",
+        "summary": "More households are keeping phones out of bedrooms after 9 pm to protect sleep, a lifestyle poll finds.",
+        "url": "https://homecalm.example.com/screen-curfew-bedrooms"
+      },
+      "b": {
+        "title": "Poll: more families now ban phones from the bedroom at night",
+        "summary": "Households are setting a 9 pm screen curfew and leaving devices outside the bedroom, a new poll shows.",
+        "url": "https://familylife.example.org/phones-out-of-bedroom-poll"
+      },
+      "label": "duplicate",
+      "kind": "same_story_reworded",
+      "lang": "en",
+      "niche": "wellness"
+    },
+    {
+      "id": "reworded-04",
+      "a": {
+        "title": "Breathing apps see surge in downloads during exam season",
+        "summary": "Downloads of guided breathing apps rose sharply among students in the weeks before exams.",
+        "url": "https://techcalm.example.com/breathing-apps-exam-season"
+      },
+      "b": {
+        "title": "Students turn to guided breathing apps as exams approach",
+        "summary": "App stores recorded a jump in breathing-exercise downloads by students ahead of exam season.",
+        "url": "https://campusnow.example.org/students-breathing-apps"
+      },
+      "label": "duplicate",
+      "kind": "same_story_reworded",
+      "lang": "en",
+      "niche": "wellness"
+    },
+    {
+      "id": "reworded-05",
+      "a": {
+        "title": "City opens quiet rooms in public libraries for people feeling overwhelmed",
+        "summary": "Five libraries now offer low-light quiet rooms where visitors can take a calm break.",
+        "url": "https://citydesk.example.com/library-quiet-rooms"
+      },
+      "b": {
+        "title": "Libraries add calm-down rooms for overwhelmed visitors",
+        "summary": "The city's library network has opened quiet, dimly lit rooms in five branches.",
+        "url": "https://localwire.example.net/libraries-calm-rooms"
+      },
+      "label": "duplicate",
+      "kind": "same_story_reworded",
+      "lang": "en",
+      "niche": "wellness"
+    },
+    {
+      "id": "reworded-06",
+      "a": {
+        "title": "Four-day week trial: staff report less stress and better sleep",
+        "summary": "Companies in a six-month four-day-week pilot say employees felt less stressed and slept better.",
+        "url": "https://workwell.example.com/four-day-week-trial-results"
+      },
+      "b": {
+        "title": "Results from six-month four-day work week pilot show lower stress levels",
+        "summary": "Participants in the pilot reported lower stress and improved rest, organisers said.",
+        "url": "https://bizdaily.example.org/four-day-week-pilot-stress"
+      },
+      "label": "duplicate",
+      "kind": "same_story_reworded",
+      "lang": "en",
+      "niche": "wellness"
+    },
+    {
+      "id": "reworded-07",
+      "a": {
+        "title": "Why journaling before bed is trending on social media",
+        "summary": "Creators are sharing five-minute evening journaling routines to unwind before sleep."
+      },
+      "b": {
+        "title": "Bedtime journaling becomes the latest wind-down trend online",
+        "summary": "Short evening journaling routines are spreading across social platforms as a way to unwind."
+      },
+      "label": "duplicate",
+      "kind": "same_story_reworded",
+      "lang": "en",
+      "niche": "wellness"
+    },
+    {
+      "id": "reworded-08",
+      "a": {
+        "title": "Weighted blankets: sales double as shoppers look for calmer nights",
+        "summary": "Retailers say weighted blanket sales doubled this winter.",
+        "url": "https://shopwatch.example.com/weighted-blankets-sales"
+      },
+      "b": {
+        "title": "Weighted blanket sales have doubled this winter, retailers say",
+        "summary": "Shoppers seeking cosier, calmer nights drove a big rise in weighted blanket purchases.",
+        "url": "https://retailbeat.example.net/weighted-blanket-boom"
+      },
+      "label": "duplicate",
+      "kind": "same_story_reworded",
+      "lang": "en",
+      "niche": "wellness"
+    },
+    {
+      "id": "reworded-09",
+      "a": {
+        "title": "Upwork raises freelancer service fee to a flat 10%",
+        "summary": "The marketplace is replacing its sliding fee with a single 10% fee for all contracts.",
+        "url": "https://gigeconomy.example.com/upwork-flat-fee"
+      },
+      "b": {
+        "title": "Upwork switches to a single 10 percent fee for freelancers",
+        "summary": "Freelancers on the platform will pay one flat rate instead of the tiered fee.",
+        "url": "https://freelancewire.example.org/upwork-10-percent-fee"
+      },
+      "label": "duplicate",
+      "kind": "same_story_reworded",
+      "lang": "en",
+      "niche": "freelance"
+    },
+    {
+      "id": "reworded-10",
+      "a": {
+        "title": "GitHub Copilot adds agent mode for all paid plans",
+        "summary": "The coding assistant's agent mode, which edits several files at once, is now available on every paid tier.",
+        "url": "https://devnews.example.com/copilot-agent-mode-paid"
+      },
+      "b": {
+        "title": "Copilot's multi-file agent mode is now available to every paid subscriber",
+        "summary": "GitHub is rolling out agent mode to all paid Copilot plans.",
+        "url": "https://codeweekly.example.net/copilot-agent-all-plans"
+      },
+      "label": "duplicate",
+      "kind": "same_story_reworded",
+      "lang": "en",
+      "niche": "freelance"
+    },
+    {
+      "id": "reworded-11",
+      "a": {
+        "title": "Survey: freelance designers raise rates by 12% on average this year",
+        "summary": "An annual rates survey of 2,500 designers shows a 12% average increase.",
+        "url": "https://designbiz.example.com/freelance-rates-survey"
+      },
+      "b": {
+        "title": "Freelance designers charge 12 percent more than last year, rate survey shows",
+        "summary": "2,500 independent designers took part in the yearly rates survey.",
+        "url": "https://creativeledger.example.org/designer-rates-up-12"
+      },
+      "label": "duplicate",
+      "kind": "same_story_reworded",
+      "lang": "en",
+      "niche": "freelance"
+    },
+    {
+      "id": "reworded-12",
+      "a": {
+        "title": "Figma launches AI tool that turns sketches into editable layouts",
+        "summary": "The new feature converts rough wireframe sketches into editable design frames.",
+        "url": "https://designnews.example.com/figma-sketch-to-layout"
+      },
+      "b": {
+        "title": "New Figma AI feature converts rough sketches into design frames",
+        "summary": "Designers can now upload a sketch and get an editable layout back.",
+        "url": "https://uxdaily.example.net/figma-ai-sketches"
+      },
+      "label": "duplicate",
+      "kind": "same_story_reworded",
+      "lang": "en",
+      "niche": "freelance"
+    },
+    {
+      "id": "reworded-13",
+      "a": {
+        "title": "EU proposes new rules on late payments to freelancers",
+        "summary": "The draft regulation would cap payment terms at 30 days for invoices to self-employed workers.",
+        "url": "https://policywatch.example.com/eu-late-payment-freelancers"
+      },
+      "b": {
+        "title": "Brussels wants a 30-day payment limit for invoices from self-employed workers",
+        "summary": "A draft EU regulation targets late payments to freelancers.",
+        "url": "https://eupolitics.example.org/30-day-invoice-rule"
+      },
+      "label": "duplicate",
+      "kind": "same_story_reworded",
+      "lang": "en",
+      "niche": "freelance"
+    },
+    {
+      "id": "reworded-14",
+      "a": {
+        "title": "How one developer replaced cold emails with a public portfolio",
+        "summary": "A freelance developer explains how publishing case studies brought in more clients than outreach."
+      },
+      "b": {
+        "title": "Freelance dev stops cold emailing, wins clients with public case studies",
+        "summary": "Publishing project write-ups worked better than outreach for this independent developer."
+      },
+      "label": "duplicate",
+      "kind": "same_story_reworded",
+      "lang": "en",
+      "niche": "freelance"
+    },
+    {
+      "id": "reworded-15",
+      "a": {
+        "title": "Stripe introduces instant invoicing for solo businesses",
+        "summary": "Sole traders can now send invoices that clients pay in one click, with payouts the same day.",
+        "url": "https://fintechbrief.example.com/stripe-instant-invoicing"
+      },
+      "b": {
+        "title": "Stripe's new invoicing lets sole traders get paid the same day",
+        "summary": "One-click invoice payments with same-day payouts are rolling out to solo businesses.",
+        "url": "https://smallbiz.example.net/stripe-solo-invoices"
+      },
+      "label": "duplicate",
+      "kind": "same_story_reworded",
+      "lang": "en",
+      "niche": "freelance"
+    },
+    {
+      "id": "reworded-16",
+      "a": {
+        "title": "Опитування: українці стали більше гуляти, щоб зняти напругу",
+        "summary": "Понад половина опитаних кажуть, що щоденні прогулянки допомагають їм почуватися спокійніше.",
+        "url": "https://spokiy.example.com.ua/progulyanky-opytuvannya"
+      },
+      "b": {
+        "title": "Більше половини українців рятуються від стресу прогулянками — дослідження",
+        "summary": "Щоденні прогулянки стали найпоширенішим способом зняти напругу, показало опитування.",
+        "url": "https://novyny-zdorovya.example.ua/stres-progulyanky"
+      },
+      "label": "duplicate",
+      "kind": "same_story_reworded",
+      "lang": "uk",
+      "niche": "wellness"
+    },
+    {
+      "id": "reworded-17",
+      "a": {
+        "title": "У Києві відкрили безкоштовні групи дихальних практик у парках",
+        "summary": "Заняття проходять щосуботи вранці в трьох парках міста.",
+        "url": "https://kyivcity.example.ua/dykhalni-praktyky-parky"
+      },
+      "b": {
+        "title": "Щосуботи в київських парках проводять безоплатні дихальні вправи",
+        "summary": "Міські групи дихальних практик працюють у трьох парках.",
+        "url": "https://stolytsya.example.com.ua/parky-dykhannya"
+      },
+      "label": "duplicate",
+      "kind": "same_story_reworded",
+      "lang": "uk",
+      "niche": "wellness"
+    },
+    {
+      "id": "reworded-18",
+      "a": {
+        "title": "Вигорання на роботі: кожен третій офісний працівник відчуває виснаження",
+        "summary": "Нове дослідження HR-платформи показало, що 34% офісних працівників почуваються виснаженими.",
+        "url": "https://hrnovyny.example.ua/vygorannya-doslidzhennya"
+      },
+      "b": {
+        "title": "34% офісних працівників кажуть про вигорання — опитування HR-платформи",
+        "summary": "Третина працівників офісів відчуває виснаження, свідчать дані опитування.",
+        "url": "https://robota-media.example.com.ua/tretyna-vygorayut"
+      },
+      "label": "duplicate",
+      "kind": "same_story_reworded",
+      "lang": "uk",
+      "niche": "wellness"
+    },
+    {
+      "id": "reworded-19",
+      "a": {
+        "title": "ФОП третьої групи: що змінюється з податками з нового року",
+        "summary": "Пояснюємо нові ставки єдиного податку для фрилансерів-ФОПів третьої групи.",
+        "url": "https://fop-info.example.ua/tretya-grupa-zminy"
+      },
+      "b": {
+        "title": "Нові ставки єдиного податку для ФОП 3 групи: що треба знати фрилансерам",
+        "summary": "Розбір змін в оподаткуванні фрилансерів на третій групі з нового року.",
+        "url": "https://biznes-pro.example.com.ua/fop-3-podatok"
+      },
+      "label": "duplicate",
+      "kind": "same_story_reworded",
+      "lang": "uk",
+      "niche": "freelance"
+    },
+    {
+      "id": "reworded-20",
+      "a": {
+        "title": "Українські дизайнери на фрилансі підняли ставки на 15% — опитування",
+        "summary": "Середня погодинна ставка дизайнерів-фрилансерів зросла на 15% за рік.",
+        "url": "https://dyzayn-media.example.ua/stavky-opytuvannya"
+      },
+      "b": {
+        "title": "Дизайнери-фрилансери з України беруть на 15% більше, ніж торік",
+        "summary": "Опитування показало зростання середньої погодинної ставки.",
+        "url": "https://kreatyv.example.com.ua/dyzaynery-stavky-15"
+      },
+      "label": "duplicate",
+      "kind": "same_story_reworded",
+      "lang": "uk",
+      "niche": "freelance"
+    },
+    {
+      "id": "reworded-21",
+      "a": {
+        "title": "Як фрилансеру не втратити клієнта через пропущений дедлайн",
+        "summary": "Практичні поради: як попередити клієнта, перепланувати етапи та зберегти довіру."
+      },
+      "b": {
+        "title": "Пропустили дедлайн? Як фрилансеру зберегти довіру клієнта",
+        "summary": "Поради, як вчасно попередити замовника і перепланувати роботу."
+      },
+      "label": "duplicate",
+      "kind": "same_story_reworded",
+      "lang": "uk",
+      "niche": "freelance"
+    },
+    {
+      "id": "reworded-22",
+      "a": {
+        "title": "Короткі прогулянки після вечері допомагають швидше заснути — опитування",
+        "summary": "Дорослі, які гуляли десять хвилин після вечері, засинали швидше, показало опитування 4000 людей.",
+        "url": "https://spokiy.example.com.ua/progulyanky-son"
+      },
+      "b": {
+        "title": "Ten-minute evening walks linked to calmer sleep, new survey finds",
+        "summary": "A survey of 4,000 adults found that people who walked for ten minutes after dinner reported falling asleep faster.",
+        "url": "https://calmnotes.example.com/evening-walks-sleep-survey"
+      },
+      "label": "duplicate",
+      "kind": "same_story_reworded",
+      "lang": "uk",
+      "niche": "wellness"
+    },
+    {
+      "id": "reworded-23",
+      "a": {
+        "title": "Тест чотириденного робочого тижня: працівники менше нервують і краще сплять",
+        "summary": "Компанії-учасниці шестимісячного пілоту повідомили про нижчий рівень стресу.",
+        "url": "https://hrnovyny.example.ua/chotyrydenka-pilot"
+      },
+      "b": {
+        "title": "Four-day week trial: staff report less stress and better sleep",
+        "summary": "Companies in a six-month four-day-week pilot say employees felt less stressed and slept better.",
+        "url": "https://workwell.example.com/four-day-week-trial-results"
+      },
+      "label": "duplicate",
+      "kind": "same_story_reworded",
+      "lang": "uk",
+      "niche": "wellness"
+    },
+    {
+      "id": "reworded-24",
+      "a": {
+        "title": "Upwork запроваджує єдину комісію 10% для фрилансерів",
+        "summary": "Платформа відмовляється від ступеневої комісії на користь фіксованих 10%.",
+        "url": "https://frilans-news.example.ua/upwork-komisiya-10"
+      },
+      "b": {
+        "title": "Upwork raises freelancer service fee to a flat 10%",
+        "summary": "The marketplace is replacing its sliding fee with a single 10% fee for all contracts.",
+        "url": "https://gigeconomy.example.com/upwork-flat-fee"
+      },
+      "label": "duplicate",
+      "kind": "same_story_reworded",
+      "lang": "uk",
+      "niche": "freelance"
+    },
+    {
+      "id": "reworded-25",
+      "a": {
+        "title": "Figma випустила ШІ-інструмент, що перетворює скетчі на макети",
+        "summary": "Нова функція робить із чернеток вайрфреймів редаговані фрейми.",
+        "url": "https://dyzayn-media.example.ua/figma-shi-sketchi"
+      },
+      "b": {
+        "title": "Figma launches AI tool that turns sketches into editable layouts",
+        "summary": "The new feature converts rough wireframe sketches into editable design frames.",
+        "url": "https://designnews.example.com/figma-sketch-to-layout"
+      },
+      "label": "duplicate",
+      "kind": "same_story_reworded",
+      "lang": "uk",
+      "niche": "freelance"
+    },
+    {
+      "id": "url-01",
+      "a": {
+        "title": "Ten-minute evening walks linked to calmer sleep, new survey finds",
+        "summary": "A survey of 4,000 adults found that people who walked after dinner fell asleep faster.",
+        "url": "https://calmnotes.example.com/evening-walks-sleep-survey"
+      },
+      "b": {
+        "title": "Evening walks and sleep: what a 4,000-person survey found",
+        "summary": "Walking after dinner was linked to falling asleep faster.",
+        "url": "https://calmnotes.example.com/evening-walks-sleep-survey?utm_source=newsletter&utm_medium=email"
+      },
+      "label": "duplicate",
+      "kind": "same_url_variant",
+      "lang": "en",
+      "niche": "wellness"
+    },
+    {
+      "id": "url-02",
+      "a": {
+        "title": "Breathing apps see surge in downloads during exam season",
+        "url": "https://techcalm.example.com/breathing-apps-exam-season"
+      },
+      "b": {
+        "title": "Exam stress drives students to breathing apps",
+        "summary": "Downloads jumped ahead of exams.",
+        "url": "https://www.techcalm.example.com/breathing-apps-exam-season/"
+      },
+      "label": "duplicate",
+      "kind": "same_url_variant",
+      "lang": "en",
+      "niche": "wellness"
+    },
+    {
+      "id": "url-03",
+      "a": {
+        "title": "Libraries add calm-down rooms for overwhelmed visitors",
+        "summary": "Five branches now have quiet rooms.",
+        "url": "https://localwire.example.net/libraries-calm-rooms"
+      },
+      "b": {
+        "title": "Quiet rooms open in five city libraries",
+        "url": "http://localwire.example.net/libraries-calm-rooms#comments"
+      },
+      "label": "duplicate",
+      "kind": "same_url_variant",
+      "lang": "en",
+      "niche": "wellness"
+    },
+    {
+      "id": "url-04",
+      "a": {
+        "title": "Why journaling before bed is trending",
+        "summary": "Five-minute evening journaling routines are spreading.",
+        "url": "https://dailywell.example.org/journaling-before-bed"
+      },
+      "b": {
+        "title": "r/selfimprovement: Bedtime journaling has changed my evenings",
+        "summary": "Sharing this article about the bedtime journaling trend.",
+        "url": "https://dailywell.example.org/journaling-before-bed?fbclid=IwAR0abc123"
+      },
+      "label": "duplicate",
+      "kind": "same_url_variant",
+      "lang": "en",
+      "niche": "wellness"
+    },
+    {
+      "id": "url-05",
+      "a": {
+        "title": "Більше половини українців рятуються від стресу прогулянками — дослідження",
+        "url": "https://novyny-zdorovya.example.ua/stres-progulyanky"
+      },
+      "b": {
+        "title": "Прогулянки як спосіб зняти напругу: результати опитування",
+        "summary": "Щоденні прогулянки допомагають почуватися спокійніше.",
+        "url": "https://www.novyny-zdorovya.example.ua/stres-progulyanky/?utm_campaign=tg"
+      },
+      "label": "duplicate",
+      "kind": "same_url_variant",
+      "lang": "uk",
+      "niche": "wellness"
+    },
+    {
+      "id": "url-06",
+      "a": {
+        "title": "Upwork raises freelancer service fee to a flat 10%",
+        "url": "https://gigeconomy.example.com/upwork-flat-fee"
+      },
+      "b": {
+        "title": "What Upwork's new flat fee means for your rates",
+        "summary": "A look at the single 10% service fee.",
+        "url": "https://gigeconomy.example.com/upwork-flat-fee?utm_source=reddit&utm_medium=social"
+      },
+      "label": "duplicate",
+      "kind": "same_url_variant",
+      "lang": "en",
+      "niche": "freelance"
+    },
+    {
+      "id": "url-07",
+      "a": {
+        "title": "GitHub Copilot adds agent mode for all paid plans",
+        "summary": "Agent mode edits several files at once.",
+        "url": "https://devnews.example.com/copilot-agent-mode-paid"
+      },
+      "b": {
+        "title": "Copilot agent mode now on every paid plan",
+        "url": "https://WWW.DevNews.example.com/copilot-agent-mode-paid/"
+      },
+      "label": "duplicate",
+      "kind": "same_url_variant",
+      "lang": "en",
+      "niche": "freelance"
+    },
+    {
+      "id": "url-08",
+      "a": {
+        "title": "Survey: freelance designers raise rates by 12% on average",
+        "url": "https://designbiz.example.com/freelance-rates-survey?page=1"
+      },
+      "b": {
+        "title": "Freelance design rates up 12%: full survey results",
+        "summary": "2,500 designers took part.",
+        "url": "https://designbiz.example.com/freelance-rates-survey?utm_content=hero&page=1&gclid=Cj0KCQ"
+      },
+      "label": "duplicate",
+      "kind": "same_url_variant",
+      "lang": "en",
+      "niche": "freelance"
+    },
+    {
+      "id": "url-09",
+      "a": {
+        "title": "Stripe introduces instant invoicing for solo businesses",
+        "summary": "One-click invoice payments for sole traders.",
+        "url": "https://fintechbrief.example.com/stripe-instant-invoicing"
+      },
+      "b": {
+        "title": "Stripe introduces instant invoicing for solo businesses",
+        "summary": "Same-day payouts for freelancers.",
+        "url": "https://fintechbrief.example.com/stripe-instant-invoicing?mc_cid=7f3a&mc_eid=91bc"
+      },
+      "label": "duplicate",
+      "kind": "same_url_variant",
+      "lang": "en",
+      "niche": "freelance"
+    },
+    {
+      "id": "url-10",
+      "a": {
+        "title": "ФОП третьої групи: що змінюється з податками з нового року",
+        "url": "https://fop-info.example.ua/tretya-grupa-zminy"
+      },
+      "b": {
+        "title": "Податки для фрилансерів-ФОПів: зміни з нового року",
+        "summary": "Нові ставки єдиного податку.",
+        "url": "http://www.fop-info.example.ua/tretya-grupa-zminy/"
+      },
+      "label": "duplicate",
+      "kind": "same_url_variant",
+      "lang": "uk",
+      "niche": "freelance"
+    },
+    {
+      "id": "topic-01",
+      "a": {
+        "title": "Ten-minute evening walks linked to calmer sleep, new survey finds",
+        "summary": "A survey of 4,000 adults found that people who walked for ten minutes after dinner reported falling asleep faster.",
+        "url": "https://calmnotes.example.com/evening-walks-sleep-survey"
+      },
+      "b": {
+        "title": "Morning sunlight walks tied to better mood, small study reports",
+        "summary": "Participants who walked outdoors within an hour of waking reported a brighter mood over two weeks.",
+        "url": "https://dailywell.example.org/morning-sunlight-walks-mood"
+      },
+      "label": "distinct",
+      "kind": "same_topic_different_story",
+      "lang": "en",
+      "niche": "wellness"
+    },
+    {
+      "id": "topic-02",
+      "a": {
+        "title": "Workplace burnout hits record high among young employees",
+        "summary": "Burnout among workers under 30 reached its highest level since tracking began.",
+        "url": "https://workwell.example.com/burnout-record-young-workers"
+      },
+      "b": {
+        "title": "Managers report burnout at twice the rate of their teams",
+        "summary": "A separate study found middle managers feel more exhausted than the people they lead.",
+        "url": "https://peoplebrief.example.net/manager-burnout-study"
+      },
+      "label": "distinct",
+      "kind": "same_topic_different_story",
+      "lang": "en",
+      "niche": "wellness"
+    },
+    {
+      "id": "topic-03",
+      "a": {
+        "title": "Phone-free bedrooms: families try a screen curfew for better rest",
+        "summary": "Households keep phones out of bedrooms after 9 pm, a poll finds.",
+        "url": "https://homecalm.example.com/screen-curfew-bedrooms"
+      },
+      "b": {
+        "title": "Smartphone makers add new bedtime modes that dim notifications",
+        "summary": "Phone software updates bring wind-down modes that silence apps at night.",
+        "url": "https://techcalm.example.com/bedtime-modes-update"
+      },
+      "label": "distinct",
+      "kind": "same_topic_different_story",
+      "lang": "en",
+      "niche": "wellness"
+    },
+    {
+      "id": "topic-04",
+      "a": {
+        "title": "Breathing apps see surge in downloads during exam season",
+        "summary": "Downloads of guided breathing apps rose among students before exams.",
+        "url": "https://techcalm.example.com/breathing-apps-exam-season"
+      },
+      "b": {
+        "title": "Universities add free calm spaces on campus ahead of exams",
+        "summary": "Several campuses are opening quiet study lounges with soft lighting.",
+        "url": "https://campusnow.example.org/campus-calm-spaces"
+      },
+      "label": "distinct",
+      "kind": "same_topic_different_story",
+      "lang": "en",
+      "niche": "wellness"
+    },
+    {
+      "id": "topic-05",
+      "a": {
+        "title": "Four-day week trial: staff report less stress and better sleep",
+        "summary": "Companies in a six-month pilot say employees felt less stressed.",
+        "url": "https://workwell.example.com/four-day-week-trial-results"
+      },
+      "b": {
+        "title": "Company scraps four-day week after one year, citing client demands",
+        "summary": "A design agency returned to five days, saying clients expected faster replies.",
+        "url": "https://bizdaily.example.org/agency-ends-four-day-week"
+      },
+      "label": "distinct",
+      "kind": "same_topic_different_story",
+      "lang": "en",
+      "niche": "wellness"
+    },
+    {
+      "id": "topic-06",
+      "a": {
+        "title": "Weighted blankets: sales double as shoppers look for calmer nights",
+        "summary": "Retailers say weighted blanket sales doubled this winter.",
+        "url": "https://shopwatch.example.com/weighted-blankets-sales"
+      },
+      "b": {
+        "title": "Sleep tracker sales slow as shoppers question nightly scores",
+        "summary": "Wearable sleep tracker shipments fell for the second quarter in a row.",
+        "url": "https://retailbeat.example.net/sleep-trackers-slowdown"
+      },
+      "label": "distinct",
+      "kind": "same_topic_different_story",
+      "lang": "en",
+      "niche": "wellness"
+    },
+    {
+      "id": "topic-07",
+      "a": {
+        "title": "Why journaling before bed is trending on social media",
+        "summary": "Creators share five-minute evening journaling routines."
+      },
+      "b": {
+        "title": "Gratitude lists at work: teams try a Friday reflection ritual",
+        "summary": "Some offices end the week with a short shared gratitude note."
+      },
+      "label": "distinct",
+      "kind": "same_topic_different_story",
+      "lang": "en",
+      "niche": "wellness"
+    },
+    {
+      "id": "topic-08",
+      "a": {
+        "title": "City opens quiet rooms in public libraries",
+        "summary": "Five libraries now offer low-light quiet rooms.",
+        "url": "https://citydesk.example.com/library-quiet-rooms"
+      },
+      "b": {
+        "title": "Airport adds quiet zone for anxious travellers",
+        "summary": "A new low-noise lounge near the gates aims to make waiting calmer.",
+        "url": "https://travelnow.example.com/airport-quiet-zone"
+      },
+      "label": "distinct",
+      "kind": "same_topic_different_story",
+      "lang": "en",
+      "niche": "wellness"
+    },
+    {
+      "id": "topic-09",
+      "a": {
+        "title": "Survey: one in four adults lie awake worrying about money",
+        "summary": "Financial worry is the top reason adults give for lost sleep.",
+        "url": "https://moneycalm.example.com/money-worry-sleep-survey"
+      },
+      "b": {
+        "title": "Survey: one in three teens say social media keeps them up at night",
+        "summary": "Teens cite late-night scrolling as the main reason for poor sleep.",
+        "url": "https://familylife.example.org/teens-social-media-sleep"
+      },
+      "label": "distinct",
+      "kind": "same_topic_different_story",
+      "lang": "en",
+      "niche": "wellness"
+    },
+    {
+      "id": "topic-10",
+      "a": {
+        "title": "Nature sounds playlists hit one billion streams",
+        "summary": "Rain and forest playlists for relaxation crossed a streaming milestone.",
+        "url": "https://musicbeat.example.com/nature-sounds-billion-streams"
+      },
+      "b": {
+        "title": "White noise machines sell out after viral video",
+        "summary": "A short video about a bedside noise machine emptied stock at several shops.",
+        "url": "https://shopwatch.example.com/white-noise-sellout"
+      },
+      "label": "distinct",
+      "kind": "same_topic_different_story",
+      "lang": "en",
+      "niche": "wellness"
+    },
+    {
+      "id": "topic-11",
+      "a": {
+        "title": "Upwork raises freelancer service fee to a flat 10%",
+        "summary": "The marketplace is replacing its sliding fee with a single 10% fee.",
+        "url": "https://gigeconomy.example.com/upwork-flat-fee"
+      },
+      "b": {
+        "title": "Fiverr adds subscription plan that lowers seller fees",
+        "summary": "Sellers who pay monthly will keep more of each order.",
+        "url": "https://freelancewire.example.org/fiverr-seller-subscription"
+      },
+      "label": "distinct",
+      "kind": "same_topic_different_story",
+      "lang": "en",
+      "niche": "freelance"
+    },
+    {
+      "id": "topic-12",
+      "a": {
+        "title": "GitHub Copilot adds agent mode for all paid plans",
+        "summary": "Agent mode edits several files at once.",
+        "url": "https://devnews.example.com/copilot-agent-mode-paid"
+      },
+      "b": {
+        "title": "Cursor raises prices for its pro plan as AI usage grows",
+        "summary": "The AI code editor says heavier model use forced a price change.",
+        "url": "https://codeweekly.example.net/cursor-pro-price-rise"
+      },
+      "label": "distinct",
+      "kind": "same_topic_different_story",
+      "lang": "en",
+      "niche": "freelance"
+    },
+    {
+      "id": "topic-13",
+      "a": {
+        "title": "Survey: freelance designers raise rates by 12% on average this year",
+        "summary": "A rates survey of 2,500 designers shows a 12% increase.",
+        "url": "https://designbiz.example.com/freelance-rates-survey"
+      },
+      "b": {
+        "title": "Survey: freelance developers' rates flat for second year as AI tools spread",
+        "summary": "Average developer day rates did not change, a separate survey finds.",
+        "url": "https://devnews.example.com/developer-rates-flat-survey"
+      },
+      "label": "distinct",
+      "kind": "same_topic_different_story",
+      "lang": "en",
+      "niche": "freelance"
+    },
+    {
+      "id": "topic-14",
+      "a": {
+        "title": "Figma launches AI tool that turns sketches into editable layouts",
+        "summary": "Converts rough wireframe sketches into editable design frames.",
+        "url": "https://designnews.example.com/figma-sketch-to-layout"
+      },
+      "b": {
+        "title": "Figma raises prices for professional seats",
+        "summary": "Professional plan seats will cost more from next quarter.",
+        "url": "https://uxdaily.example.net/figma-price-increase"
+      },
+      "label": "distinct",
+      "kind": "same_topic_different_story",
+      "lang": "en",
+      "niche": "freelance"
+    },
+    {
+      "id": "topic-15",
+      "a": {
+        "title": "EU proposes new rules on late payments to freelancers",
+        "summary": "The draft would cap payment terms at 30 days.",
+        "url": "https://policywatch.example.com/eu-late-payment-freelancers"
+      },
+      "b": {
+        "title": "UK freelancers wait 45 days on average to get paid, report finds",
+        "summary": "Late payment remains the biggest cash-flow problem for the self-employed.",
+        "url": "https://smallbiz.example.net/uk-freelancers-late-payment"
+      },
+      "label": "distinct",
+      "kind": "same_topic_different_story",
+      "lang": "en",
+      "niche": "freelance"
+    },
+    {
+      "id": "topic-16",
+      "a": {
+        "title": "How one developer replaced cold emails with a public portfolio",
+        "summary": "Publishing case studies brought in more clients than outreach."
+      },
+      "b": {
+        "title": "Cold email templates that still work for freelance designers",
+        "summary": "Five short outreach scripts and when to send them."
+      },
+      "label": "distinct",
+      "kind": "same_topic_different_story",
+      "lang": "en",
+      "niche": "freelance"
+    },
+    {
+      "id": "topic-17",
+      "a": {
+        "title": "Stripe introduces instant invoicing for solo businesses",
+        "summary": "One-click invoice payments with same-day payouts.",
+        "url": "https://fintechbrief.example.com/stripe-instant-invoicing"
+      },
+      "b": {
+        "title": "PayPal changes fees for international freelancer payments",
+        "summary": "Cross-border payments to freelancers will carry a new conversion fee.",
+        "url": "https://fintechbrief.example.com/paypal-cross-border-fees"
+      },
+      "label": "distinct",
+      "kind": "same_topic_different_story",
+      "lang": "en",
+      "niche": "freelance"
+    },
+    {
+      "id": "topic-18",
+      "a": {
+        "title": "Опитування: українці стали більше гуляти, щоб зняти напругу",
+        "summary": "Понад половина опитаних кажуть, що прогулянки допомагають їм почуватися спокійніше.",
+        "url": "https://spokiy.example.com.ua/progulyanky-opytuvannya"
+      },
+      "b": {
+        "title": "Опитування: українці стали менше спати через нічні новини",
+        "summary": "Третина опитаних гортає стрічку новин перед сном.",
+        "url": "https://novyny-zdorovya.example.ua/nichni-novyny-son"
+      },
+      "label": "distinct",
+      "kind": "same_topic_different_story",
+      "lang": "uk",
+      "niche": "wellness"
+    },
+    {
+      "id": "topic-19",
+      "a": {
+        "title": "У Києві відкрили безкоштовні групи дихальних практик у парках",
+        "summary": "Заняття щосуботи вранці в трьох парках.",
+        "url": "https://kyivcity.example.ua/dykhalni-praktyky-parky"
+      },
+      "b": {
+        "title": "У Львові запустили вечірні прогулянки тиші в Стрийському парку",
+        "summary": "Учасники гуляють годину без телефонів і розмов.",
+        "url": "https://lviv-media.example.ua/progulyanky-tyshi"
+      },
+      "label": "distinct",
+      "kind": "same_topic_different_story",
+      "lang": "uk",
+      "niche": "wellness"
+    },
+    {
+      "id": "topic-20",
+      "a": {
+        "title": "Вигорання на роботі: кожен третій офісний працівник відчуває виснаження",
+        "summary": "34% офісних працівників почуваються виснаженими.",
+        "url": "https://hrnovyny.example.ua/vygorannya-doslidzhennya"
+      },
+      "b": {
+        "title": "Вигорання серед вчителів: школи пробують короткі паузи між уроками",
+        "summary": "Кілька шкіл запровадили п'ятихвилинні перерви тиші для вчителів.",
+        "url": "https://osvita-media.example.ua/vchyteli-pauzy"
+      },
+      "label": "distinct",
+      "kind": "same_topic_different_story",
+      "lang": "uk",
+      "niche": "wellness"
+    },
+    {
+      "id": "topic-21",
+      "a": {
+        "title": "Як підготуватися до сну, коли тривожно: прості вечірні ритуали",
+        "summary": "Теплий душ, приглушене світло і короткий запис думок."
+      },
+      "b": {
+        "title": "Як почати ранок спокійно: п'ять звичок без телефону",
+        "summary": "Склянка води, коротка розтяжка і план дня на папері."
+      },
+      "label": "distinct",
+      "kind": "same_topic_different_story",
+      "lang": "uk",
+      "niche": "wellness"
+    },
+    {
+      "id": "topic-22",
+      "a": {
+        "title": "ФОП третьої групи: що змінюється з податками з нового року",
+        "summary": "Нові ставки єдиного податку для третьої групи.",
+        "url": "https://fop-info.example.ua/tretya-grupa-zminy"
+      },
+      "b": {
+        "title": "ФОП другої групи: нові ліміти доходу на наступний рік",
+        "summary": "Ліміт річного доходу для другої групи зростає.",
+        "url": "https://fop-info.example.ua/druga-grupa-limity"
+      },
+      "label": "distinct",
+      "kind": "same_topic_different_story",
+      "lang": "uk",
+      "niche": "freelance"
+    },
+    {
+      "id": "topic-23",
+      "a": {
+        "title": "Українські дизайнери на фрилансі підняли ставки на 15% — опитування",
+        "summary": "Середня ставка дизайнерів зросла на 15%.",
+        "url": "https://dyzayn-media.example.ua/stavky-opytuvannya"
+      },
+      "b": {
+        "title": "Українські розробники на фрилансі частіше працюють з клієнтами з ЄС",
+        "summary": "Частка європейських замовників зросла до 40%.",
+        "url": "https://it-novyny.example.ua/rozrobnyky-klienty-yes"
+      },
+      "label": "distinct",
+      "kind": "same_topic_different_story",
+      "lang": "uk",
+      "niche": "freelance"
+    },
+    {
+      "id": "topic-24",
+      "a": {
+        "title": "Як фрилансеру не втратити клієнта через пропущений дедлайн",
+        "summary": "Як попередити клієнта і перепланувати етапи."
+      },
+      "b": {
+        "title": "Як фрилансеру підняти ціни для постійних клієнтів",
+        "summary": "Коли і як повідомити про нові ставки без втрати замовника."
+      },
+      "label": "distinct",
+      "kind": "same_topic_different_story",
+      "lang": "uk",
+      "niche": "freelance"
+    },
+    {
+      "id": "topic-25",
+      "a": {
+        "title": "ШІ-інструменти для дизайнерів: що змінилося за рік",
+        "summary": "Огляд нових функцій генерації макетів і зображень.",
+        "url": "https://dyzayn-media.example.ua/shi-instrumenty-rik"
+      },
+      "b": {
+        "title": "ШІ-асистенти для коду: скільки часу вони насправді економлять розробникам",
+        "summary": "Опитування 800 розробників про реальну користь асистентів.",
+        "url": "https://it-novyny.example.ua/shi-asystenty-kod"
+      },
+      "label": "distinct",
+      "kind": "same_topic_different_story",
+      "lang": "uk",
+      "niche": "freelance"
+    },
+    {
+      "id": "unrelated-01",
+      "a": {
+        "title": "Ten-minute evening walks linked to calmer sleep, new survey finds",
+        "url": "https://calmnotes.example.com/evening-walks-sleep-survey"
+      },
+      "b": {
+        "title": "Upwork raises freelancer service fee to a flat 10%",
+        "url": "https://gigeconomy.example.com/upwork-flat-fee"
+      },
+      "label": "distinct",
+      "kind": "unrelated",
+      "lang": "en",
+      "niche": "wellness"
+    },
+    {
+      "id": "unrelated-02",
+      "a": {
+        "title": "Breathing apps see surge in downloads during exam season",
+        "summary": "Downloads of guided breathing apps rose among students."
+      },
+      "b": {
+        "title": "City council approves new cycle lanes downtown",
+        "summary": "Twelve kilometres of protected lanes will be built next year."
+      },
+      "label": "distinct",
+      "kind": "unrelated",
+      "lang": "en",
+      "niche": "wellness"
+    },
+    {
+      "id": "unrelated-03",
+      "a": {
+        "title": "Weighted blankets: sales double as shoppers look for calmer nights",
+        "url": "https://shopwatch.example.com/weighted-blankets-sales"
+      },
+      "b": {
+        "title": "Local bakery wins national sourdough award",
+        "summary": "The family-run shop beat 300 entries.",
+        "url": "https://citydesk.example.com/bakery-sourdough-award"
+      },
+      "label": "distinct",
+      "kind": "unrelated",
+      "lang": "en",
+      "niche": "wellness"
+    },
+    {
+      "id": "unrelated-04",
+      "a": {
+        "title": "Workplace burnout hits record high among young employees"
+      },
+      "b": {
+        "title": "New telescope captures sharpest image yet of a distant galaxy"
+      },
+      "label": "distinct",
+      "kind": "unrelated",
+      "lang": "en",
+      "niche": "wellness"
+    },
+    {
+      "id": "unrelated-05",
+      "a": {
+        "title": "Phone-free bedrooms: families try a screen curfew for better rest"
+      },
+      "b": {
+        "title": "Electric car charging network expands to rural towns",
+        "summary": "Two hundred new chargers will open along regional roads."
+      },
+      "label": "distinct",
+      "kind": "unrelated",
+      "lang": "en",
+      "niche": "wellness"
+    },
+    {
+      "id": "unrelated-06",
+      "a": {
+        "title": "Nature sounds playlists hit one billion streams"
+      },
+      "b": {
+        "title": "Football club announces new stadium plans",
+        "summary": "The club wants to move to a 40,000-seat ground by 2030."
+      },
+      "label": "distinct",
+      "kind": "unrelated",
+      "lang": "en",
+      "niche": "wellness"
+    },
+    {
+      "id": "unrelated-07",
+      "a": {
+        "title": "Why journaling before bed is trending on social media"
+      },
+      "b": {
+        "title": "Stripe introduces instant invoicing for solo businesses"
+      },
+      "label": "distinct",
+      "kind": "unrelated",
+      "lang": "en",
+      "niche": "wellness"
+    },
+    {
+      "id": "unrelated-08",
+      "a": {
+        "title": "GitHub Copilot adds agent mode for all paid plans",
+        "url": "https://devnews.example.com/copilot-agent-mode-paid"
+      },
+      "b": {
+        "title": "Libraries add calm-down rooms for overwhelmed visitors",
+        "url": "https://localwire.example.net/libraries-calm-rooms"
+      },
+      "label": "distinct",
+      "kind": "unrelated",
+      "lang": "en",
+      "niche": "freelance"
+    },
+    {
+      "id": "unrelated-09",
+      "a": {
+        "title": "Survey: freelance designers raise rates by 12% on average this year"
+      },
+      "b": {
+        "title": "Heatwave expected to break temperature records this weekend",
+        "summary": "Forecasters warn of highs above 38°C."
+      },
+      "label": "distinct",
+      "kind": "unrelated",
+      "lang": "en",
+      "niche": "freelance"
+    },
+    {
+      "id": "unrelated-10",
+      "a": {
+        "title": "Figma launches AI tool that turns sketches into editable layouts"
+      },
+      "b": {
+        "title": "Recipe: one-pan lemon chicken with roasted vegetables"
+      },
+      "label": "distinct",
+      "kind": "unrelated",
+      "lang": "en",
+      "niche": "freelance"
+    },
+    {
+      "id": "unrelated-11",
+      "a": {
+        "title": "EU proposes new rules on late payments to freelancers"
+      },
+      "b": {
+        "title": "Museum reopens after two-year renovation",
+        "summary": "The modern art wing now has twice the gallery space."
+      },
+      "label": "distinct",
+      "kind": "unrelated",
+      "lang": "en",
+      "niche": "freelance"
+    },
+    {
+      "id": "unrelated-12",
+      "a": {
+        "title": "How one developer replaced cold emails with a public portfolio"
+      },
+      "b": {
+        "title": "Train strike to disrupt commuter services on Monday"
+      },
+      "label": "distinct",
+      "kind": "unrelated",
+      "lang": "en",
+      "niche": "freelance"
+    },
+    {
+      "id": "unrelated-13",
+      "a": {
+        "title": "Cursor raises prices for its pro plan as AI usage grows"
+      },
+      "b": {
+        "title": "Four-day week trial: staff report less stress and better sleep"
+      },
+      "label": "distinct",
+      "kind": "unrelated",
+      "lang": "en",
+      "niche": "freelance"
+    },
+    {
+      "id": "unrelated-14",
+      "a": {
+        "title": "Cold email templates that still work for freelance designers"
+      },
+      "b": {
+        "title": "Scientists find new species of frog in the rainforest"
+      },
+      "label": "distinct",
+      "kind": "unrelated",
+      "lang": "en",
+      "niche": "freelance"
+    },
+    {
+      "id": "unrelated-15",
+      "a": {
+        "title": "Опитування: українці стали більше гуляти, щоб зняти напругу"
+      },
+      "b": {
+        "title": "Укрзалізниця призначила додаткові поїзди на свята",
+        "summary": "Нові рейси з'єднають Київ, Львів і Одесу."
+      },
+      "label": "distinct",
+      "kind": "unrelated",
+      "lang": "uk",
+      "niche": "wellness"
+    },
+    {
+      "id": "unrelated-16",
+      "a": {
+        "title": "Як підготуватися до сну, коли тривожно: прості вечірні ритуали"
+      },
+      "b": {
+        "title": "ФОП другої групи: нові ліміти доходу на наступний рік"
+      },
+      "label": "distinct",
+      "kind": "unrelated",
+      "lang": "uk",
+      "niche": "wellness"
+    },
+    {
+      "id": "unrelated-17",
+      "a": {
+        "title": "Вигорання на роботі: кожен третій офісний працівник відчуває виснаження"
+      },
+      "b": {
+        "title": "У Карпатах випав перший сніг",
+        "summary": "Синоптики прогнозують похолодання до вихідних."
+      },
+      "label": "distinct",
+      "kind": "unrelated",
+      "lang": "uk",
+      "niche": "wellness"
+    },
+    {
+      "id": "unrelated-18",
+      "a": {
+        "title": "ФОП третьої групи: що змінюється з податками з нового року"
+      },
+      "b": {
+        "title": "Збірна України з футболу зіграє товариський матч у Варшаві"
+      },
+      "label": "distinct",
+      "kind": "unrelated",
+      "lang": "uk",
+      "niche": "freelance"
+    },
+    {
+      "id": "unrelated-19",
+      "a": {
+        "title": "Українські розробники на фрилансі частіше працюють з клієнтами з ЄС"
+      },
+      "b": {
+        "title": "У Києві відкрили безкоштовні групи дихальних практик у парках"
+      },
+      "label": "distinct",
+      "kind": "unrelated",
+      "lang": "uk",
+      "niche": "freelance"
+    },
+    {
+      "id": "unrelated-20",
+      "a": {
+        "title": "Як фрилансеру підняти ціни для постійних клієнтів"
+      },
+      "b": {
+        "title": "Рецепт: борщ з печеними буряками"
+      },
+      "label": "distinct",
+      "kind": "unrelated",
+      "lang": "uk",
+      "niche": "freelance"
+    }
+  ]
+}

@@ -45,6 +45,7 @@ const embedBatch = async (texts: string[], baseUrl: string, key: string, options
 
 const embed = async (texts: readonly string[], options: EmbedOptions = {}): Promise<EmbedResult> => {
   const prepared = prepareTexts(ID, texts);
+  if (options.mode === "fixture") return fixtureEmbed(prepared, DIMENSIONS);
   const env = getSupabaseEnv();
   if (!env) return fixtureEmbed(prepared, DIMENSIONS);
   if (prepared.length === 0) return { vectors: [], usage: { tokens: 0, estimated: true }, mode: "live" };

@@ -9,6 +9,9 @@ export type EmbedOptions = {
   // Injectable for tests; defaults to the global fetch (live mode only).
   fetch?: EmbeddingFetch;
   timeoutMs?: number;
+  // "fixture" forces fixture vectors even when the provider's env is set (the dedupe eval without
+  // `--live`); unset = live when the env is set, fixture otherwise.
+  mode?: "fixture";
 };
 
 export type EmbeddingMode = "live" | "fixture";
