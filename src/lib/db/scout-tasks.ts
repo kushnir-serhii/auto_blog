@@ -2,8 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { BRAND_LANGUAGES, readStoredSources } from "@/features/brands/schemas";
 import type { BrandLanguage, Sources } from "@/features/brands/schemas";
-import { scoutRunStatsSchema } from "@/features/scout/run-stats";
-import type { ScoutRunStatsInput } from "@/features/scout/run-stats";
+import { readScoutRunStats, scoutRunStatsSchema } from "@/features/scout/run-stats";
+import type { ScoutRunStats, ScoutRunStatsInput } from "@/features/scout/run-stats";
 import { DEDUPE_STRATEGY_IDS } from "@/features/scout/strategies";
 import type { DedupeStrategyId } from "@/features/scout/strategies";
 import type { Database } from "@/lib/supabase/database.types";
@@ -126,4 +126,12 @@ export const setJobResult = async (client: DbClient, jobId: string, result: Scou
   const { data, error } = await client.from("jobs").update({ result: stats }).eq("id", id).select("id");
   if (error) throw new ScoutDbError("setJobResult", error.message, error.code);
   if (data.length === 0) throw new ScoutDbError("setJobResult", `job ${id} not found`);
+};
+
+// The run stats stored on the job; null when none were written yet (or they don't match the schema).
+export const getJobResult = async (client: DbClient, jobId: string): Promise<ScoutRunStats | null> => {
+  const id = z.uuid().parse(jobId);
+  const { data, error } = await client.from("jobs").select("result").eq("id", id).maybeSingle();
+  if (error) throw new ScoutDbError("getJobResult", error.message, error.code);
+  return data ? readScoutRunStats(data.result) : null;
 };

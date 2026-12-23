@@ -20,6 +20,7 @@
 schedule/manual → fetch sources (parallel, no LLM) → normalize → dedupe (basic | voyage | supabase_gte)
 → Haiku score/summarize → save topics → Topics inbox (dashboard) → owner action
 ```
+`scout-run` task → `runScoutJob` (`src/features/scout/run-scout-job.ts`): coin hold 5 → fetch → dedupe → Haiku scores ≤ 60 newest items (skipped when none are left) → up to 5 topics with score ≥ 0.6; a scored topic whose title matches a recent topic is dropped, and with an embedding strategy one whose `title — angle` vector is above the provider threshold too → save topics + their vectors → `jobs.result` stats → charge actual / release on failure. A retry that finds topics with its job id finishes the job without scoring or saving again.
 
 ## Module pipeline (on button / dashboard action)
 ```

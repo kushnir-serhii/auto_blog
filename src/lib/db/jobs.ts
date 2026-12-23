@@ -104,3 +104,11 @@ export const jobIdForRun = (runId: string): string => {
   const hex = bytes.toString("hex");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 };
+
+// Coins of every usage event logged for the job (all attempts): what a resumed attempt charges.
+export const getJobUsageCoins = async (client: DbClient, jobId: string): Promise<number> => {
+  const id = z.uuid().parse(jobId);
+  const { data, error } = await client.from("usage_events").select("coins").eq("job_id", id);
+  if (error) throw new JobWriteError("getJobUsageCoins", error.message, error.code);
+  return data.reduce((sum, row) => sum + row.coins, 0);
+};

@@ -182,3 +182,19 @@ export const recentTopics = async (client: DbClient, brandId: string, limit: num
   if (error) throw new TopicDbError("recentTopics", error.message, error.code);
   return data.map((row) => ({ id: row.id, title: row.title, sourceUrls: storedSourceUrlsSchema.parse(row.sources) }));
 };
+
+export type JobTopic = { id: string; title: string; angle: string | null };
+
+// Topics a scout job has already saved (a retried attempt checks this before saving again), oldest
+// first.
+export const listJobTopics = async (client: DbClient, jobId: string): Promise<JobTopic[]> => {
+  const id = z.uuid().parse(jobId);
+  const { data, error } = await client
+    .from("topics")
+    .select("id, title, angle")
+    .eq("job_id", id)
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true });
+  if (error) throw new TopicDbError("listJobTopics", error.message, error.code);
+  return data;
+};

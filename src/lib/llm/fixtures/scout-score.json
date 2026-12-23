@@ -1,0 +1,40 @@
+{
+  "topics": [
+    {
+      "title": "The one change from today's top story worth trying this week",
+      "angle": "Turn the freshest story into a single small step readers can try in the next seven days.",
+      "score": 0.86,
+      "sourceIndexes": [0]
+    },
+    {
+      "title": "Two stories, one pattern: what this week's news has in common",
+      "angle": "Connect two recent items into one practical takeaway instead of repeating either headline.",
+      "score": 0.81,
+      "sourceIndexes": [1, 2]
+    },
+    {
+      "title": "A beginner's checklist inspired by this week's discussion",
+      "angle": "Distil the most-discussed item into a short checklist a newcomer can save for later.",
+      "score": 0.74,
+      "sourceIndexes": [3]
+    },
+    {
+      "title": "Questions readers are asking right now, answered simply",
+      "angle": "Answer the three questions this item raises in plain words, with no hype and no promises.",
+      "score": 0.67,
+      "sourceIndexes": [4, 1]
+    },
+    {
+      "title": "A quick myth-versus-reality look at a trending claim",
+      "angle": "Check one popular claim from the feed against what the source actually says.",
+      "score": 0.55,
+      "sourceIndexes": [5]
+    },
+    {
+      "title": "Weekly roundup of everything else that came up",
+      "angle": "A loose list of the remaining items, useful only as filler.",
+      "score": 0.38,
+      "sourceIndexes": [2, 5]
+    }
+  ]
+}

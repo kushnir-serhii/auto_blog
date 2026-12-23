@@ -172,3 +172,33 @@ describe("runLlmWithUsage", () => {
     expect(getMemoryUsageSink().events.map((e) => e.jobId)).toEqual(["job-ping"]);
   });
 });
+
+describe("structured output schemas", () => {
+  // Structured outputs accept only part of JSON Schema; zodOutputFormat moves the rest into descriptions.
+  const UNSUPPORTED = ["minimum", "maximum", "minLength", "maxLength", "maxItems", "exclusiveMinimum", "exclusiveMaximum"];
+
+  const findKeys = (value: unknown, found: Set<string>): Set<string> => {
+    if (Array.isArray(value)) value.forEach((item) => findKeys(item, found));
+    else if (value !== null && typeof value === "object") {
+      for (const [key, child] of Object.entries(value)) {
+        if (UNSUPPORTED.includes(key)) found.add(key);
+        if (key === "minItems" && typeof child === "number" && child > 1) found.add("minItems>1");
+        findKeys(child, found);
+      }
+    }
+    return found;
+  };
+
+  it("sends the scout and ping schemas without unsupported keywords", async () => {
+    const { zodOutputFormat } = await vi.importActual<typeof import("@anthropic-ai/sdk/helpers/zod")>(
+      "@anthropic-ai/sdk/helpers/zod",
+    );
+    const { scoutScoreSchema } = await import("@/features/scout/score-schema");
+    const { pingOutputSchema } = await import("@/lib/llm/ping");
+    for (const schema of [scoutScoreSchema, pingOutputSchema]) {
+      const format = zodOutputFormat(schema);
+      expect(format.type).toBe("json_schema");
+      expect([...findKeys(format.schema, new Set())]).toEqual([]);
+    }
+  });
+});

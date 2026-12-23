@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { getAnthropicEnv } from "@/lib/env";
 import { LLM_FIXTURES, type LlmFixture } from "@/lib/llm/fixtures";
@@ -93,9 +94,9 @@ const callLive = async <T>(input: CallLlmInput<T>, model: ModelId, apiKey: strin
     max_tokens: input.maxTokens,
     system: input.system,
     messages: [{ role: "user", content: input.prompt }],
-    output_config: {
-      format: { type: "json_schema", schema: z.toJSONSchema(input.schema) as Record<string, unknown> },
-    },
+    // zodOutputFormat keeps the keywords structured outputs accept and moves the rest (min / max,
+    // lengths, maxItems) into descriptions; the full zod schema still validates the reply below.
+    output_config: { format: zodOutputFormat(input.schema) },
   });
 
   const text = message.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("");
