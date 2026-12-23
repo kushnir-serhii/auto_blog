@@ -36,7 +36,7 @@ export const BrandDetail = ({ brand, created, lastRun }: BrandDetailProps) => (
       />
     </BrandSection>
     <BrandScheduleSection brandId={brand.id} schedule={brand.schedule} lastRun={lastRun} />
-    <BrandModulesSection brandId={brand.id} modules={brand.modules} />
+    <BrandModulesSection brandId={brand.id} modules={brand.modules} blogWriter={brand.blogWriter} />
     <BrandDelete brandName={brand.name} action={deleteBrandAction.bind(null, brand.id)} />
   </>
 );

@@ -18,9 +18,12 @@ const {
   createBrand,
   createBrandFor,
   deleteBrandFor,
+  getBlogWriterConfig,
+  getBlogWriterConfigFor,
   getBrandFor,
   listBrands,
   listBrandsFor,
+  saveBlogWriterConfigFor,
   saveScheduleFor,
   setModuleEnabledFor,
   updateBrandFor,
@@ -40,6 +43,22 @@ describe("brands data access without a database", () => {
   it("reports not_configured when Supabase env is missing", async () => {
     expect(await listBrands()).toEqual({ status: "not_configured" });
     expect(await createBrand(brandInput)).toEqual({ status: "not_configured" });
+    expect(await getBlogWriterConfig(UNKNOWN_ID)).toEqual({ status: "not_configured" });
+  });
+
+  it("validates the blog writer settings before touching the database", async () => {
+    const result = await saveBlogWriterConfigFor(offline, UNKNOWN_ID, UNKNOWN_ID, {
+      repo: "calmisu_landing",
+      branch: "main",
+      contentDir: "../secrets",
+    });
+    expect(result).toMatchObject({
+      status: "error",
+      issues: [
+        { path: "repo", message: 'Use the GitHub "owner/name" form, e.g. kushnir-serhii/calmisu_landing.' },
+        { path: "contentDir", message: 'Use a path like src/content/blog (letters, numbers, . _ - and /, no "..").' },
+      ],
+    });
   });
 
   it("validates input before touching the database", async () => {
@@ -316,6 +335,69 @@ describe.skipIf(!reachable)("brands on the local DB", () => {
       p_languages: ["en"],
     });
     expect(result.error?.code).toBe(INSUFFICIENT_PRIVILEGE);
+  });
+
+  it("reads the blog writer defaults, saves the settings and keeps the switch and language", async () => {
+    const defaults = await getBlogWriterConfigFor(a().client, a().id, brandId);
+    expect(defaults).toEqual({
+      status: "ok",
+      saved: false,
+      config: {
+        repo: "kushnir-serhii/calmisu_landing",
+        branch: "main",
+        contentDir: "src/content/blog",
+        authorName: "Serhii K",
+        authorBio: "Notes on anxiety, attention, and calm, practical tools.",
+      },
+    });
+
+    expect((await setModuleEnabledFor(a().client, a().id, brandId, "blog_writer", true)).status).toBe("ok");
+    // A language set elsewhere (not on the form) survives a save.
+    await service.from("brand_modules").update({ config: { repo: "a/b", branch: "main", contentDir: "x", language: "uk" } })
+      .eq("brand_id", brandId).eq("module", "blog_writer");
+
+    const saved = await saveBlogWriterConfigFor(a().client, a().id, brandId, {
+      repo: " kushnir-serhii/calmisu_landing ",
+      branch: "main",
+      contentDir: "./src/content/blog/",
+      authorName: "Serhii K",
+      authorBio: "  ",
+    });
+    expect(saved).toEqual({
+      status: "ok",
+      saved: true,
+      config: { repo: "kushnir-serhii/calmisu_landing", branch: "main", contentDir: "src/content/blog", authorName: "Serhii K", language: "uk" },
+    });
+
+    const row = await service.from("brand_modules").select("enabled, config").eq("brand_id", brandId).eq("module", "blog_writer").single();
+    expect(row.data).toEqual({
+      enabled: true,
+      config: { repo: "kushnir-serhii/calmisu_landing", branch: "main", contentDir: "src/content/blog", authorName: "Serhii K", language: "uk" },
+    });
+
+    const detail = await getBrandFor(a().client, a().id, brandId);
+    expect(detail.status === "ok" ? detail.brand.blogWriter.saved : null).toBe(true);
+
+    // Toggling the module leaves the settings alone.
+    await setModuleEnabledFor(a().client, a().id, brandId, "blog_writer", false);
+    const after = await getBlogWriterConfigFor(a().client, a().id, brandId);
+    expect(after.status === "ok" ? after.config.repo : null).toBe("kushnir-serhii/calmisu_landing");
+  });
+
+  it("doesn't let another owner read or save the blog writer settings", async () => {
+    expect(await getBlogWriterConfigFor(b().client, b().id, brandId)).toEqual({ status: "not_found" });
+    const input = { repo: "evil/repo", branch: "main", contentDir: "posts" };
+    expect(await saveBlogWriterConfigFor(b().client, b().id, brandId, input)).toEqual({ status: "not_found" });
+    // Straight to the table with B's session: RLS hides the row.
+    const direct = await b()
+      .client.from("brand_modules")
+      .update({ config: input })
+      .eq("brand_id", brandId)
+      .eq("module", "blog_writer")
+      .select("module");
+    expect(direct.data).toEqual([]);
+    const row = await service.from("brand_modules").select("config").eq("brand_id", brandId).eq("module", "blog_writer").single();
+    expect(row.data?.config).toMatchObject({ repo: "kushnir-serhii/calmisu_landing" });
   });
 
   it("deletes the brand with its modules and schedule", async () => {

@@ -20,7 +20,14 @@ const TRIGGER_TASKS_PATTERN = {
 };
 
 const TASK_DB_PATTERN = {
-  group: ["@/lib/db/topics", "**/db/topics", "@/lib/db/scout-tasks", "**/db/scout-tasks"],
+  group: [
+    "@/lib/db/topics",
+    "**/db/topics",
+    "@/lib/db/scout-tasks",
+    "**/db/scout-tasks",
+    "@/lib/db/drafts-tasks",
+    "**/db/drafts-tasks",
+  ],
   message: "Task-side DB module (service client, no owner checks). App code reads through @/lib/db/scout and other cookie-client modules.",
 };
 
@@ -33,7 +40,7 @@ const eslintConfig = defineConfig([
   // - Trigger.dev task files (`src/trigger/**`) run only in Trigger.dev; app code triggers them through
   //   `@trigger.dev/sdk` (type-only imports, e.g. `typeof scoutRun`, are fine);
   // - task-side DB modules take the service client and skip owner checks (`@/lib/db/topics`,
-  //   `@/lib/db/scout-tasks`). `src/features/scout/**` is the exception: the scout pipeline (logic for
+  //   `@/lib/db/scout-tasks`, `@/lib/db/drafts-tasks`). `src/features/scout/**` is the exception: the scout pipeline (logic for
   //   the `scout-run` task) and the inline dev run of Search now live there (spec 004).
   {
     files: ["src/app/**", "src/components/**", "src/features/**"],

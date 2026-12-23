@@ -155,40 +155,72 @@ export type Database = {
           channel: string
           content: Json
           created_at: string
+          error: string | null
           id: string
+          job_id: string | null
           media: Json
+          owner_id: string
+          published_at: string | null
           published_ref: string | null
           status: Database["public"]["Enums"]["draft_status"]
           topic_id: string
+          topic_status_before: string | null
+          updated_at: string
         }
         Insert: {
           brand_id: string
           channel: string
           content: Json
           created_at?: string
+          error?: string | null
           id?: string
+          job_id?: string | null
           media?: Json
+          owner_id: string
+          published_at?: string | null
           published_ref?: string | null
           status?: Database["public"]["Enums"]["draft_status"]
           topic_id: string
+          topic_status_before?: string | null
+          updated_at?: string
         }
         Update: {
           brand_id?: string
           channel?: string
           content?: Json
           created_at?: string
+          error?: string | null
           id?: string
+          job_id?: string | null
           media?: Json
+          owner_id?: string
+          published_at?: string | null
           published_ref?: string | null
           status?: Database["public"]["Enums"]["draft_status"]
           topic_id?: string
+          topic_status_before?: string | null
+          updated_at?: string
         }
         Relationships: [
           {
-            foreignKeyName: "drafts_brand_id_fkey"
-            columns: ["brand_id"]
+            foreignKeyName: "drafts_brand_id_owner_id_fkey"
+            columns: ["brand_id", "owner_id"]
             isOneToOne: false
             referencedRelation: "brands"
+            referencedColumns: ["id", "owner_id"]
+          },
+          {
+            foreignKeyName: "drafts_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "drafts_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
           {
@@ -551,6 +583,7 @@ export type Database = {
           topic_id: string
         }[]
       }
+      reject_draft: { Args: { p_draft: string }; Returns: undefined }
       rls_status: {
         Args: never
         Returns: {

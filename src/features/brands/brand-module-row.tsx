@@ -1,6 +1,7 @@
 "use client";
 
 import { useOptimistic, useState, useTransition } from "react";
+import type { ReactNode } from "react";
 import { CircleAlertIcon, Loader2Icon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
@@ -16,11 +17,13 @@ type BrandModuleRowProps = {
   available: boolean;
   // setModuleEnabledAction bound to the brand id and module on the server.
   action: (enabled: boolean) => Promise<ModuleToggleState>;
+  // Module settings shown under the switch (e.g. the Blog writer form).
+  children?: ReactNode;
 };
 
 // One module with its switch. Saves on toggle (no Save button): the switch flips at once, rolls back
 // if the save fails, and the result is announced.
-export const BrandModuleRow = ({ module, label, description, enabled, available, action }: BrandModuleRowProps) => {
+export const BrandModuleRow = ({ module, label, description, enabled, available, action, children }: BrandModuleRowProps) => {
   const [optimisticEnabled, setOptimisticEnabled] = useOptimistic(enabled);
   const [state, setState] = useState<ModuleToggleState>({ status: "idle" });
   const [isPending, startTransition] = useTransition();
@@ -81,6 +84,7 @@ export const BrandModuleRow = ({ module, label, description, enabled, available,
           </p>
         ) : null}
       </div>
+      {children ? <div className="pt-2">{children}</div> : null}
     </li>
   );
 };

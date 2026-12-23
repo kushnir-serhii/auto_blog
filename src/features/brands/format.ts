@@ -7,7 +7,7 @@ import type { ModuleKey, ScheduleSummary } from "@/lib/db/brands";
 
 const MODULE_LABELS: Record<ModuleKey, string> = {
   deep_research: "Deep research",
-  blog_writer: "Blog",
+  blog_writer: "Blog writer",
   ig_post: "Instagram",
   image_gen: "Images",
   video_gen: "Video",

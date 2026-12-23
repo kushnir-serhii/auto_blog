@@ -6,7 +6,7 @@ Everything the owner connects by hand: accounts, keys, migrations. Agents add a 
 Everything the agents built but couldn't switch on without you, in the order to do it. Tick items off here; details are in the sections below. Agents append to this list; they never do these steps.
 
 - [ ] **Supabase project** (002): create it, set the env vars in Vercel and Trigger.dev, follow "Production auth", create yourself as `super_admin`.
-- [ ] **Apply migrations** (002–006): every row of "Migrations to apply", in order.
+- [ ] **Apply migrations** (002–007): every row of "Migrations to apply", in order.
 - [ ] **Claude API key** (004): `ANTHROPIC_API_KEY` in the Trigger.dev project env (and Vercel while Search now runs inline).
 - [ ] **Voyage AI key** (004): `VOYAGE_API_KEY` in the Trigger.dev env, for the `voyage` duplicate check (the default).
 - [ ] **Edge Function `embed`** (004): `supabase functions deploy embed`, only if you use the gte-small duplicate check.
@@ -56,6 +56,7 @@ Apply in this order to the Supabase project (SQL editor, or `supabase db push` b
 | `20261222140100_create_brand_function.sql` | 003 | `create_brand()`: brand + all modules off + inactive schedule in one transaction |
 | `20261223100000_topic_scout.sql` | 004 | `topics.job_id`, `topic_embeddings` (pgvector, per provider) + `match_brand_topics()`, schedule run hour / time zone / dedupe, `jobs.result` |
 | `20261223120000_one_scout_run_per_brand.sql` | 006 | one queued / running scout job per brand (partial unique index; older duplicates are marked failed first), `topics.status = 'used'` settable by the service role only (trigger) |
+| `20261223140000_blog_writer.sql` | 007 | `drafts.owner_id` / `job_id` / `updated_at` / `published_at` / `error` / `topic_status_before`, one live blog draft per topic (partial unique index), owners may only approve / unapprove / edit while in review (trigger, column grants, no insert / delete), `reject_draft()` (draft rejected + topic back to saved) |
 
 ## Edge Functions to deploy
 Owner only; agents never deploy or call them.

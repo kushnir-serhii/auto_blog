@@ -39,6 +39,7 @@ const SETUP_TIMEOUT_MS = 30_000;
 type BrandContent = { brandId: string; topicId: string; draftId: string };
 
 const seedBrandContent = async (
+  service: LocalDbClient,
   client: LocalDbClient,
   ownerId: string,
   label: string,
@@ -57,9 +58,11 @@ const seedBrandContent = async (
     .single();
   if (topic.error) throw new Error(`topic ${label}: ${topic.error.message}`);
 
-  const draft = await client
+  // Drafts are created by writers (service role) only since 007.
+  const draft = await service
     .from("drafts")
     .insert({
+      owner_id: ownerId,
       brand_id: brand.data.id,
       topic_id: topic.data.id,
       channel: "blog",
@@ -130,9 +133,9 @@ describe.skipIf(!reachable)("RLS on the local DB", () => {
       createTestUser(service, config, "admin"),
     ]);
 
-    // A writes through their own session (proves owners can insert); B's data is arranged via service role.
-    contentA = await seedBrandContent(a().client, a().id, "A");
-    contentB = await seedBrandContent(service, b().id, "B");
+    // A writes brands / topics through their own session (proves owners can insert); B's data is arranged via service role.
+    contentA = await seedBrandContent(service, a().client, a().id, "A");
+    contentB = await seedBrandContent(service, service, b().id, "B");
 
     const promoted = await service.from("profiles").update({ role: "admin" }).eq("id", adm().id);
     if (promoted.error) throw new Error(`promote admin: ${promoted.error.message}`);
@@ -226,8 +229,13 @@ describe.skipIf(!reachable)("RLS on the local DB", () => {
       expect(updated.data).toEqual([]);
 
       const deleted = await a().client.from(table).delete().eq("id", id).select("id");
-      expect(deleted.error).toBeNull();
-      expect(deleted.data).toEqual([]);
+      if (table === "drafts") {
+        // Owners can't delete drafts at all (007): no DELETE grant.
+        expect(deleted.error?.code).toBe(INSUFFICIENT_PRIVILEGE);
+      } else {
+        expect(deleted.error).toBeNull();
+        expect(deleted.data).toEqual([]);
+      }
 
       const still = await service.from(table).select("id").eq("id", id);
       expect(still.data).toHaveLength(1);
@@ -266,6 +274,7 @@ describe.skipIf(!reachable)("RLS on the local DB", () => {
 
     it("rejects a draft in B's brand", async () => {
       const { error } = await a().client.from("drafts").insert({
+        owner_id: a().id,
         brand_id: contentB.brandId,
         topic_id: contentB.topicId,
         channel: "blog",
@@ -274,12 +283,26 @@ describe.skipIf(!reachable)("RLS on the local DB", () => {
       expect(error?.code).toBe(INSUFFICIENT_PRIVILEGE);
     });
 
-    it("rejects a draft in A's brand that points at B's topic", async () => {
+    it("rejects any draft a user inserts directly, even in their own brand", async () => {
       const { error } = await a().client.from("drafts").insert({
+        owner_id: a().id,
+        brand_id: contentA.brandId,
+        topic_id: contentA.topicId,
+        channel: "blog",
+        content: {},
+      });
+      expect(error?.code).toBe(INSUFFICIENT_PRIVILEGE);
+    });
+
+    it("rejects a draft in A's brand that points at B's topic (even from the service role)", async () => {
+      // Not a live status, so the one-live-draft index doesn't answer first.
+      const { error } = await service.from("drafts").insert({
+        owner_id: a().id,
         brand_id: contentA.brandId,
         topic_id: contentB.topicId,
         channel: "blog",
         content: {},
+        status: "rejected",
       });
       expect(error?.code).toBe(FOREIGN_KEY_VIOLATION);
     });

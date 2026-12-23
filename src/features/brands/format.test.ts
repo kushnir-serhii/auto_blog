@@ -47,7 +47,7 @@ describe("brand labels", () => {
     expect(formatSourceCount(0)).toBe("No sources");
     expect(formatSourceCount(20)).toBe("20 sources");
     expect(languageCode("uk")).toBe("UK");
-    expect(moduleLabel("blog_writer")).toBe("Blog");
+    expect(moduleLabel("blog_writer")).toBe("Blog writer");
     expect(brandHref("abc")).toBe("/brands/abc");
   });
 });

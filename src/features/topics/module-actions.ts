@@ -13,7 +13,7 @@ const TOPIC_MODULE_ACTIONS: readonly TopicModuleAction[] = [
   { module: "threads_post", label: "Threads post" },
 ];
 
-// Actions for modules the brand has on AND that are built (AVAILABLE_MODULES). Empty until 007.
+// Actions for modules the brand has on AND that are built (AVAILABLE_MODULES).
 export const topicModuleActions = (
   brandModules: readonly BrandModule[],
   available: readonly ModuleKey[] = AVAILABLE_MODULES,

@@ -1,6 +1,6 @@
 # 007 — Blog writer + approval queue + GitHub publish
 
-**Status:** ready · **Depends on:** 006 · **Route(s):** `/topics`, `/drafts`, `/drafts/[id]`, `/brands/[id]`
+**Status:** in-progress · **Depends on:** 006 · **Route(s):** `/topics`, `/drafts`, `/drafts/[id]`, `/brands/[id]`
 
 ## Goal
 The owner turns a topic into a Calmisu blog article without leaving the dashboard: **Blog draft** on a topic card → Sonnet writes a Markdown article that fits the `calmisu_landing` blog (frontmatter, SEO, FAQ, no medical claims) → the draft waits in **Drafts** → the owner reads it (on a phone too), edits it, regenerates it with a note, rejects it or approves it → **Publish** commits one `.md` file to `calmisu_landing` through Octokit, and its Pages workflow builds the site. Nothing is published without that approval. This is the first optional module (`blog_writer`), so it also proves the module pattern that 008 (Instagram) repeats.
@@ -23,14 +23,14 @@ The owner turns a topic into a Calmisu blog article without leaving the dashboar
 
 ## Slices
 
-### [ ] 1. Drafts data layer + blog module config
+### [x] 1. Drafts data layer + blog module config
 - **Build:** migration above (+ types); `src/lib/db/drafts.ts` (cookie client): `listDrafts({ status, brandId?, page })`, `countDrafts`, `getDraft(id)` (with topic title + brand name), `updateDraftContent(id, content)` (only `pending_review`), `setDraftStatus(id, next)` (allowed moves only, readable refusals), `ok | not_configured | not_found | error` unions; task side `src/lib/db/drafts-tasks.ts` (service role): create (`generating`), finish (`pending_review` + content), fail, mark published (sha, time), topic `used` / back to `saved` on reject. `blog_writer` added to `AVAILABLE_MODULES`; module config schema + read / save in `brands.ts`; a small config form on the brand page under the module switch (repo, branch, folder, author name / bio). Local DB tests: RLS (other owner can't read / change), allowed and refused status moves, unique live draft per topic, topic `used` / `saved` round trip.
 - **Files:** `supabase/migrations/*`, `src/lib/supabase/database.types.ts`, `src/lib/db/drafts*.ts`, `src/lib/db/brands.ts`, `src/features/blog/config.ts`, `src/features/brands/*` (module config form), tests, `docs/data-model.md`, `docs/setup.md`
 - **Agent:** backend
 - **Accept:**
-  - [ ] `supabase db reset` applies cleanly; types regenerated; RLS on every changed table
-  - [ ] DB tests for every function pass; skipped when the DB is down
-  - [ ] the brand page shows the Blog writer switch as available and saves its config
+  - [x] `supabase db reset` applies cleanly; types regenerated; RLS on every changed table
+  - [x] DB tests for every function pass; skipped when the DB is down
+  - [x] the brand page shows the Blog writer switch as available and saves its config
 
 ### [ ] 2. Blog writer pipeline
 - **Build:** `src/features/blog/write-blog-draft.ts` (pure orchestration, testable): topic + brand (niche, voice, language, config) + optional regenerate note → hold 30 coins → Sonnet (`TASK_MODEL.article`) with a structured-JSON prompt (`src/features/blog/blog-prompt.ts`: brand voice, length by search intent — the writer classifies the topic as quick answer 800–1,100 words · explainer / how-to 1,200–1,600 (default) · complete guide 1,800–2,400, FAQ not counted; a regenerate note can ask for longer / shorter; H2 sections, practical steps, sources cited inline as links, 3–5 FAQ, no medical claims / diagnoses / cure promises, "talk to a professional" line for clinical topics, topic and note as delimited untrusted text) → zod-validated `content` (one repair retry on invalid JSON) → draft `pending_review` + topic `used` → charge actual, release the rest; failure → draft `failed` with a readable error, coins released, topic back to its previous status. Trigger.dev task `src/trigger/blog/blog-write.ts` (idempotency key = job id) and an inline path for local dev, like `startScoutRunFor`. Fixture mode (no key): a fixed valid article built from the topic. Every LLM call writes `usage_events` via `runLlmWithUsage`.
@@ -78,6 +78,10 @@ The owner turns a topic into a Calmisu blog article without leaving the dashboar
   - Length: by search intent (Google doesn't rank by word count): quick answer 800–1,100 · explainer / how-to 1,200–1,600 (default) · complete guide 1,800–2,400; 3–5 FAQ on top; the draft shows its word count and intent. Existing hand-written posts are mostly 720–830 words.
   - Kept defaults: the writer picks a `quizCta` (or none); no cover image until 008; topic `used` while a draft is live and back to Saved on Reject; Regenerate takes an optional note; ~20 coins per article; a slug that already exists in the repo is refused.
 
+- **Open (slice 1):** owners can't delete drafts, and an approved draft must be unapproved before it can be rejected (recommended: keep both).
+- **Decided 2026-12-23 (slice 1, by the orchestrator):** Vitest runs with `maxWorkers: 2`: with more workers the local Supabase gateway failed random local-DB tests ("invalid response from the upstream server"; seen in 006 too); 2 workers passed 6 of 6 full runs (~14 s).
+
 ## Log
 | Date | Slice | Result | Notes / files |
 | --- | --- | --- | --- |
+| 2026-12-23 | 1 | done: `drafts` + owner_id (composite key to the brand's owner), job_id, updated_at, published_at, error, topic_status_before; one live blog draft per topic; owners only approve / unapprove / edit while pending_review (trigger), reject via `reject_draft()` (topic back to Saved); `drafts.ts` / `drafts-tasks.ts`; Blog writer available with a config form on the brand page; Vitest capped at 2 workers; 445 tests green | `supabase/migrations/20261223140000_blog_writer.sql`, `src/lib/db/drafts*.ts` (+ test), `src/lib/db/brands.ts`, `src/features/blog/{config,draft-schema,draft-status}.ts`, `src/features/brands/*`, `eslint.config.mjs`, `vitest.config.mts`, docs |

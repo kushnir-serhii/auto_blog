@@ -10,6 +10,14 @@ import {
   toBrandFormInput,
 } from "@/features/brands/brand-form-state";
 import type { BrandFormState, BrandFormValues } from "@/features/brands/brand-form-state";
+import {
+  BLOG_WRITER_NEEDS_FIXING,
+  blogWriterToFormValues,
+  readBlogWriterFormData,
+  toBlogWriterFieldErrors,
+  toBlogWriterInput,
+} from "@/features/brands/blog-writer-form-state";
+import type { BlogWriterFormState } from "@/features/brands/blog-writer-form-state";
 import { BRANDS_PATH, brandHref } from "@/features/brands/format";
 import { checkModuleToggle, toModuleToggleState } from "@/features/brands/module-toggle-state";
 import type { ModuleToggleState } from "@/features/brands/module-toggle-state";
@@ -23,7 +31,7 @@ import {
 import type { ScheduleFormState } from "@/features/brands/schedule-form-state";
 import { scheduleFormSchema, toFieldIssues } from "@/features/brands/schemas";
 import type { BrandResult, ModuleKey } from "@/lib/db/brands";
-import { createBrand, deleteBrand, saveSchedule, setModuleEnabled, updateBrand } from "@/lib/db/brands";
+import { createBrand, deleteBrand, saveBlogWriterConfig, saveSchedule, setModuleEnabled, updateBrand } from "@/lib/db/brands";
 
 // Brand form actions (003 slice 3). Validation happens in the data layer with the shared brandFormSchema;
 // these map its results to form state and handle revalidate / redirect.
@@ -140,6 +148,35 @@ export const saveScheduleAction = async (
     case "error": {
       const errors = toScheduleErrors(result.issues ?? []);
       return { status: "error", message: hasScheduleErrors(errors) ? SCHEDULE_NEEDS_FIXING : result.message, errors };
+    }
+    default: {
+      const unreachable: never = result;
+      return unreachable;
+    }
+  }
+};
+
+// Bound to the brand id; saves the Blog writer settings (007). Validated with the shared schema in the
+// data layer; field issues map to the form's fields.
+export const saveBlogWriterConfigAction = async (
+  brandId: string,
+  _previous: BlogWriterFormState,
+  formData: FormData,
+): Promise<BlogWriterFormState> => {
+  const values = readBlogWriterFormData(formData);
+  const result = await saveBlogWriterConfig(brandId, toBlogWriterInput(values));
+  switch (result.status) {
+    case "ok":
+      revalidateBrand(brandId);
+      return { status: "saved", values: blogWriterToFormValues(result.config) };
+    case "not_configured":
+      return { status: "error", message: NOT_CONFIGURED, fieldErrors: {}, values };
+    case "not_found":
+      return { status: "error", message: NOT_FOUND, fieldErrors: {}, values };
+    case "error": {
+      const fieldErrors = toBlogWriterFieldErrors(result.issues ?? []);
+      const hasFieldErrors = Object.keys(fieldErrors).length > 0;
+      return { status: "error", message: hasFieldErrors ? BLOG_WRITER_NEEDS_FIXING : result.message, fieldErrors, values };
     }
     default: {
       const unreachable: never = result;

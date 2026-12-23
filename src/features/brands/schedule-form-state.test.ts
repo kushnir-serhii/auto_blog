@@ -193,13 +193,15 @@ describe("schedule form state", () => {
 });
 
 describe("module toggles", () => {
-  it("has a description for every module and none available until 007", () => {
+  it("has a description for every module and only the blog writer available (007)", () => {
     for (const key of MODULE_KEYS) expect(moduleDescription(key).length).toBeGreaterThan(0);
-    expect(AVAILABLE_MODULES).toEqual([]);
+    expect(AVAILABLE_MODULES).toEqual(["blog_writer"]);
   });
 
   it("refuses modules that aren't built and lets available ones through", () => {
-    expect(checkModuleToggle("blog_writer")).toEqual({ status: "error", message: MODULE_NOT_AVAILABLE });
+    expect(checkModuleToggle("blog_writer")).toBeNull();
+    expect(checkModuleToggle("ig_post")).toEqual({ status: "error", message: MODULE_NOT_AVAILABLE });
+    expect(checkModuleToggle("blog_writer", [])).toEqual({ status: "error", message: MODULE_NOT_AVAILABLE });
     expect(isModuleAvailable("blog_writer", ["blog_writer"])).toBe(true);
     expect(checkModuleToggle("blog_writer", ["blog_writer"])).toBeNull();
   });

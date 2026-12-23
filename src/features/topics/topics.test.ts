@@ -208,8 +208,9 @@ describe("topicModuleActions", () => {
     { module: "image_gen", enabled: true },
   ] as const;
 
-  it("is empty while no module is built", () => {
-    expect(topicModuleActions(modules)).toEqual([]);
+  it("offers Blog draft once the blog writer is built (007)", () => {
+    expect(topicModuleActions(modules)).toEqual([{ module: "blog_writer", label: "Blog draft" }]);
+    expect(topicModuleActions([{ module: "blog_writer", enabled: false }])).toEqual([]);
   });
 
   it("returns enabled and available modules only, in card order", () => {

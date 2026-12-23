@@ -3,8 +3,8 @@ import type { ModuleKey } from "@/lib/db/brands";
 // Optional modules on the brand page. Pure: no server-only imports (types only from the data layer).
 
 // Modules that are built and can be switched on. Each module's spec adds its key here
-// (007 adds "blog_writer"); the rest are listed but disabled with "Coming later".
-export const AVAILABLE_MODULES: readonly ModuleKey[] = [];
+// (007: blog_writer; 008: ig_post); the rest are listed but disabled with "Coming later".
+export const AVAILABLE_MODULES: readonly ModuleKey[] = ["blog_writer"];
 
 export const isModuleAvailable = (module: ModuleKey, available: readonly ModuleKey[] = AVAILABLE_MODULES): boolean =>
   available.includes(module);
