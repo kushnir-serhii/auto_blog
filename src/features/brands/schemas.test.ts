@@ -126,7 +126,15 @@ describe("cadence presets", () => {
 
   it("returns null for an unknown cron and ignores extra spaces", () => {
     expect(cronToPreset("*/5 * * * *")).toBeNull();
+    expect(cronToPreset("0 9,10 * * *")).toBeNull();
     expect(cronToPreset(" 0  */6 * * * ")).toBe("every_6h");
+  });
+
+  it("reads generated crons back as their preset", () => {
+    expect(cronToPreset("0 9 * * *")).toBe("daily_0700");
+    expect(cronToPreset("0 9,21 * * *")).toBe("every_12h");
+    expect(cronToPreset("0 3,9,15,21 * * *")).toBe("every_6h");
+    expect(scheduleToPreset({ cron: "0 9,21 * * *", active: true })).toBe("every_12h");
   });
 
   it("derives the preset of a stored schedule from cron and active", () => {
@@ -138,7 +146,7 @@ describe("cadence presets", () => {
 
 describe("scheduleFormSchema", () => {
   it("rejects an active schedule without sources", () => {
-    expect(issuesOf(scheduleFormSchema.safeParse({ preset: "daily_0700", active: true, sources: {} }))).toEqual([
+    expect(issuesOf(scheduleFormSchema.safeParse({ preset: "daily_0700", active: true, sources: {}, runHour: 7 }))).toEqual([
       { path: "sources", message: "Add at least one RSS feed, subreddit or search query to turn the schedule on." },
     ]);
   });
@@ -156,17 +164,55 @@ describe("scheduleFormSchema", () => {
   });
 
   it("allows an inactive schedule without sources and maps the form to columns", () => {
-    const manual = scheduleFormSchema.parse({ preset: "manual", active: false, sources: {} });
+    const manual = scheduleFormSchema.parse({ preset: "manual", active: false, sources: {}, runHour: 9, timezone: "Europe/Kyiv" });
     expect(scheduleFormToRow(manual)).toEqual({
       cron: MANUAL_PLACEHOLDER_CRON,
       active: false,
       sources: { rss: [], subreddits: [], queries: [] },
+      run_hour: 9,
+      timezone: "Europe/Kyiv",
+      dedupe: "voyage",
     });
-    const running = scheduleFormSchema.parse({ preset: "every_12h", active: true, sources: { queries: ["calm"] } });
+    const running = scheduleFormSchema.parse({
+      preset: "every_12h",
+      active: true,
+      sources: { queries: ["calm"] },
+      runHour: 9,
+      timezone: " Europe/Kyiv ",
+      dedupe: "basic",
+    });
     expect(scheduleFormToRow(running)).toEqual({
-      cron: "0 */12 * * *",
+      cron: "0 9,21 * * *",
       active: true,
       sources: { rss: [], subreddits: [], queries: ["calm"] },
+      run_hour: 9,
+      timezone: "Europe/Kyiv",
+      dedupe: "basic",
     });
+    const sixHours = scheduleFormSchema.parse({ preset: "every_6h", active: true, sources: { queries: ["calm"] }, runHour: 23 });
+    expect(scheduleFormToRow(sixHours)).toMatchObject({ cron: "0 5,11,17,23 * * *", run_hour: 23, timezone: "UTC" });
+  });
+
+  it("checks the run hour, time zone and duplicate check", () => {
+    const base = { preset: "daily_0700", active: true, sources: { queries: ["calm"] } } as const;
+    expect(issuesOf(scheduleFormSchema.safeParse({ ...base }))).toEqual([{ path: "runHour", message: "Pick a run time." }]);
+    for (const runHour of [-1, 24, 7.5]) {
+      expect(issuesOf(scheduleFormSchema.safeParse({ ...base, runHour }))).toEqual([
+        { path: "runHour", message: "Pick a run time." },
+      ]);
+    }
+    expect(scheduleFormSchema.safeParse({ ...base, runHour: 0 }).success).toBe(true);
+    expect(scheduleFormSchema.safeParse({ ...base, runHour: 23 }).success).toBe(true);
+    expect(issuesOf(scheduleFormSchema.safeParse({ ...base, runHour: 9, timezone: "Mars/Base" }))).toEqual([
+      { path: "timezone", message: "Pick a time zone from the list." },
+    ]);
+    expect(issuesOf(scheduleFormSchema.safeParse({ ...base, runHour: 9, timezone: "" }))).toEqual([
+      { path: "timezone", message: "Pick a time zone from the list." },
+    ]);
+    expect(issuesOf(scheduleFormSchema.safeParse({ ...base, runHour: 9, dedupe: "magic" }))).toEqual([
+      { path: "dedupe", message: "Pick a duplicate check from the list." },
+    ]);
+    // Manual: no run hour needed.
+    expect(scheduleFormSchema.safeParse({ preset: "manual", active: false, sources: {} }).success).toBe(true);
   });
 });

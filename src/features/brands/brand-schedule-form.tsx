@@ -6,15 +6,19 @@ import { Loader2Icon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { BrandDedupeField } from "@/features/brands/brand-dedupe-field";
 import { BrandFieldError } from "@/features/brands/brand-field-error";
 import { BrandFormResult } from "@/features/brands/brand-form-result";
 import { BrandSourceList } from "@/features/brands/brand-source-list";
 import type { SourceRow } from "@/features/brands/brand-source-list";
+import { BrandScheduleTimeFields } from "@/features/brands/brand-schedule-time-fields";
 import { formatSourceCount } from "@/features/brands/format";
-import { CADENCE_OPTIONS, cadenceHint } from "@/features/brands/schedule-form-state";
+import { CADENCE_OPTIONS, cadenceHint, timeZoneOptions } from "@/features/brands/schedule-form-state";
 import type { ScheduleErrors, ScheduleFormState, ScheduleFormValues } from "@/features/brands/schedule-form-state";
 import { CADENCE_PRESET_KEYS, SOURCE_KINDS } from "@/features/brands/schemas";
 import type { CadencePreset, SourceKind } from "@/features/brands/schemas";
+import { useBrowserTimeZone } from "@/features/brands/use-browser-time-zone";
+import type { DedupeStrategyId } from "@/features/scout/strategies";
 
 type BrandScheduleFormProps = {
   // saveScheduleAction bound to the brand id on the server.
@@ -56,6 +60,13 @@ const isCadencePreset = (value: string): value is CadencePreset => CADENCE_PRESE
 export const BrandScheduleForm = ({ action, initialValues }: BrandScheduleFormProps) => {
   const [state, formAction, isPending] = useActionState(action, { status: "idle" });
   const [preset, setPreset] = useState<CadencePreset>(initialValues.preset);
+  const [runHour, setRunHour] = useState(initialValues.runHour);
+  // null = not picked yet: follow the browser's zone once it's known (never-saved schedules only).
+  const [zoneChoice, setZoneChoice] = useState<string | null>(
+    initialValues.preferBrowserZone ? null : initialValues.timezone,
+  );
+  const [dedupe, setDedupe] = useState<DedupeStrategyId>(initialValues.dedupe);
+  const browserZone = useBrowserTimeZone();
   const [rows, setRows] = useState<Rows>(() => toRows(initialValues.sources));
   const [rowErrors, setRowErrors] = useState<RowErrors>(EMPTY_ROW_ERRORS);
   const [handledState, setHandledState] = useState(state);
@@ -67,6 +78,9 @@ export const BrandScheduleForm = ({ action, initialValues }: BrandScheduleFormPr
     setHandledState(state);
     if (state.status === "saved") {
       setPreset(state.values.preset);
+      setRunHour(state.values.runHour);
+      setZoneChoice(state.values.timezone);
+      setDedupe(state.values.dedupe);
       setRows(toRows(state.values.sources));
       setRowErrors(EMPTY_ROW_ERRORS);
     } else if (state.status === "error") {
@@ -81,6 +95,8 @@ export const BrandScheduleForm = ({ action, initialValues }: BrandScheduleFormPr
   }, [state]);
 
   const errors = state.status === "error" && !isPending ? state.errors : null;
+  const timezone = zoneChoice ?? browserZone ?? initialValues.timezone;
+  const zones = timeZoneOptions([browserZone, initialValues.timezone, timezone]);
   const total = SOURCE_KINDS.reduce((sum, kind) => sum + rows[kind].length, 0);
   const hintId = `${PRESET_ID}-hint`;
   const presetErrorId = `${PRESET_ID}-error`;
@@ -142,11 +158,32 @@ export const BrandScheduleForm = ({ action, initialValues }: BrandScheduleFormPr
             </NativeSelectOption>
           ))}
         </NativeSelect>
-        <p id={hintId} className="text-sm text-muted-foreground">
-          {cadenceHint(preset)}
+        <p id={hintId} className="text-sm wrap-anywhere text-muted-foreground">
+          {cadenceHint(preset, runHour, timezone)}
         </p>
         <BrandFieldError id={presetErrorId} message={errors?.preset} />
       </div>
+
+      {preset === "manual" ? (
+        // Kept while the schedule is off, so turning it back on starts from the same time.
+        <>
+          <input type="hidden" name="runHour" value={String(runHour)} />
+          <input type="hidden" name="timezone" value={timezone} />
+        </>
+      ) : (
+        <BrandScheduleTimeFields
+          preset={preset}
+          runHour={runHour}
+          timezone={timezone}
+          timeZoneOptions={zones}
+          runHourError={errors?.runHour}
+          timezoneError={errors?.timezone}
+          onRunHourChange={setRunHour}
+          onTimezoneChange={setZoneChoice}
+        />
+      )}
+
+      <BrandDedupeField value={dedupe} error={errors?.dedupe} onChange={setDedupe} />
 
       <div className="flex flex-col gap-6">
         <div className="space-y-1">

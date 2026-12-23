@@ -57,6 +57,7 @@ describe("brands data access without a database", () => {
       preset: "daily_0700",
       active: true,
       sources: { subreddits: ["r/Anxiety"] },
+      runHour: 7,
     });
     expect(schedule.status).toBe("error");
     if (schedule.status === "error") {
@@ -127,8 +128,12 @@ describe.skipIf(!reachable)("brands on the local DB", () => {
       cronPreset: "daily_0700",
       active: false,
       sourceCount: 0,
+      runHour: 7,
+      timezone: "UTC",
+      dedupe: "voyage",
       cron: "0 7 * * *",
       sources: { rss: [], subreddits: [], queries: [] },
+      storedRunHour: null,
     });
 
     const rows = await service.from("brand_modules").select("module").eq("brand_id", brandId);
@@ -163,10 +168,11 @@ describe.skipIf(!reachable)("brands on the local DB", () => {
       preset: "every_6h",
       active: true,
       sources: { rss: ["https://example.com/feed.xml"], subreddits: ["Anxiety"], queries: ["calm breathing"] },
+      runHour: 0,
     });
     expect(saved).toMatchObject({
       status: "ok",
-      schedule: { preset: "every_6h", cron: "0 */6 * * *", active: true, sourceCount: 3 },
+      schedule: { preset: "every_6h", cron: "0 0,6,12,18 * * *", active: true, sourceCount: 3, runHour: 0, timezone: "UTC" },
     });
 
     const list = await listBrandsFor(a().client, a().id);
@@ -233,6 +239,62 @@ describe.skipIf(!reachable)("brands on the local DB", () => {
     if (after.status === "ok") {
       expect(after.brand.modules.filter((item) => item.enabled).map((item) => item.module)).toEqual(["blog_writer"]);
     }
+  });
+
+  it("round-trips the run time, time zone and duplicate check", async () => {
+    const saved = await saveScheduleFor(a().client, a().id, brandId, {
+      preset: "every_12h",
+      active: true,
+      sources: { queries: ["calm breathing"] },
+      runHour: 9,
+      timezone: "Europe/Kyiv",
+      dedupe: "supabase_gte",
+    });
+    expect(saved).toMatchObject({
+      status: "ok",
+      schedule: { preset: "every_12h", cron: "0 9,21 * * *", runHour: 9, storedRunHour: 9, timezone: "Europe/Kyiv", dedupe: "supabase_gte" },
+    });
+
+    const read = await getBrandFor(a().client, a().id, brandId);
+    expect(read.status === "ok" ? read.brand.schedule : null).toMatchObject({
+      preset: "every_12h",
+      cron: "0 9,21 * * *",
+      runHour: 9,
+      timezone: "Europe/Kyiv",
+      dedupe: "supabase_gte",
+    });
+    const list = await listBrandsFor(a().client, a().id);
+    expect(list.status === "ok" ? list.brands[0]?.schedule : null).toMatchObject({
+      preset: "every_12h",
+      runHour: 9,
+      timezone: "Europe/Kyiv",
+      dedupe: "supabase_gte",
+    });
+    const row = await service.from("scout_schedules").select("cron, run_hour, timezone, dedupe").eq("brand_id", brandId).single();
+    expect(row.data).toEqual({ cron: "0 9,21 * * *", run_hour: 9, timezone: "Europe/Kyiv", dedupe: "supabase_gte" });
+
+    // Manual keeps the hour and zone; the cron goes back to the placeholder.
+    const manual = await saveScheduleFor(a().client, a().id, brandId, {
+      preset: "manual",
+      active: false,
+      sources: { queries: ["calm breathing"] },
+      runHour: 9,
+      timezone: "Europe/Kyiv",
+      dedupe: "basic",
+    });
+    expect(manual).toMatchObject({
+      status: "ok",
+      schedule: { preset: "manual", cron: "0 7 * * *", runHour: 9, timezone: "Europe/Kyiv", dedupe: "basic" },
+    });
+
+    const invalid = await saveScheduleFor(a().client, a().id, brandId, {
+      preset: "daily_0700",
+      active: true,
+      sources: { queries: ["calm"] },
+      runHour: 9,
+      timezone: "Mars/Base",
+    });
+    expect(invalid).toMatchObject({ status: "error", issues: [{ path: "timezone", message: "Pick a time zone from the list." }] });
   });
 
   it("allows only one schedule per brand and no blank cron", async () => {

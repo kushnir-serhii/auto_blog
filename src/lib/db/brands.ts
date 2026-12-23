@@ -21,6 +21,9 @@ import type {
   ScheduleFormInput,
   Sources,
 } from "@/features/brands/schemas";
+import { DEDUPE_STRATEGY_IDS, DEFAULT_DEDUPE_STRATEGY } from "@/features/scout/strategies";
+import type { DedupeStrategyId } from "@/features/scout/strategies";
+import { DEFAULT_TIME_ZONE, effectiveRunHour } from "@/features/scout/schedule-time";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { MODULE_KEYS } from "@/lib/db/owner";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -53,6 +56,12 @@ export type ScheduleSummary = {
   cronPreset: RunningCadencePreset | null;
   active: boolean;
   sourceCount: number;
+  // Hour of the (first) run in `timezone`: `run_hour`, or from the stored cron for rows saved before
+  // 004 (UTC). null when the cron isn't a known cadence.
+  runHour: number | null;
+  // IANA zone of the run hour (UTC for rows saved before 004).
+  timezone: string;
+  dedupe: DedupeStrategyId;
 };
 
 export type BrandSummary = Pick<BrandRow, "id" | "name"> & {
@@ -70,7 +79,12 @@ export type BrandListItem = BrandSummary & {
 
 export type BrandModule = { module: ModuleKey; enabled: boolean };
 
-export type BrandSchedule = ScheduleSummary & { cron: string; sources: Sources };
+export type BrandSchedule = ScheduleSummary & {
+  cron: string;
+  sources: Sources;
+  // The `run_hour` column as stored: null = never saved with a run time (pre-004 or new brand).
+  storedRunHour: number | null;
+};
 
 export type BrandDetail = BrandSummary & {
   // Every module in MODULE_KEYS order; a missing row reads as off.
@@ -89,23 +103,37 @@ const SCHEDULE_FAILED = "Couldn't save the schedule. Try again.";
 const INVALID_INPUT = "Some fields need fixing.";
 
 const BRAND_COLUMNS = "id, name, niche_prompt, voice_prompt, languages, created_at";
-const BRAND_WITH_CHILDREN = `${BRAND_COLUMNS}, brand_modules(module, enabled), scout_schedules(cron, active, sources)`;
+const SCHEDULE_COLUMNS = "cron, active, sources, run_hour, timezone, dedupe";
+const BRAND_WITH_CHILDREN = `${BRAND_COLUMNS}, brand_modules(module, enabled), scout_schedules(${SCHEDULE_COLUMNS})`;
 
 const idSchema = z.uuid();
 const moduleSchema = z.object({ module: z.enum(MODULE_KEYS), enabled: z.boolean() });
 
-type ScheduleColumns = { cron: string; active: boolean; sources: unknown };
+type ScheduleColumns = {
+  cron: string;
+  active: boolean;
+  sources: unknown;
+  run_hour: number | null;
+  timezone: string;
+  dedupe: string;
+};
+
+// `dedupe` is a text column with a check constraint; an unknown value reads as the default.
+const dedupeSchema = z.enum(DEDUPE_STRATEGY_IDS).catch(DEFAULT_DEDUPE_STRATEGY);
 
 const toScheduleSummary = (row: ScheduleColumns, sources: Sources): ScheduleSummary => ({
   preset: scheduleToPreset(row),
   cronPreset: cronToPreset(row.cron),
   active: row.active,
   sourceCount: countSources(sources),
+  runHour: effectiveRunHour({ cron: row.cron, runHour: row.run_hour }),
+  timezone: row.timezone.trim() || DEFAULT_TIME_ZONE,
+  dedupe: dedupeSchema.parse(row.dedupe),
 });
 
 const toSchedule = (row: ScheduleColumns): BrandSchedule => {
   const sources = readStoredSources(row.sources);
-  return { ...toScheduleSummary(row, sources), cron: row.cron, sources };
+  return { ...toScheduleSummary(row, sources), cron: row.cron, sources, storedRunHour: row.run_hour };
 };
 
 const toBrandSummary = (row: Pick<BrandRow, "id" | "name" | "niche_prompt" | "voice_prompt" | "languages" | "created_at">): BrandSummary => ({
@@ -297,7 +325,7 @@ export const saveScheduleFor = (
     const { data, error } = await client
       .from("scout_schedules")
       .upsert({ brand_id: brandId, ...row }, { onConflict: "brand_id" })
-      .select("cron, active, sources")
+      .select(SCHEDULE_COLUMNS)
       .single();
     if (error) throw new Error(error.message);
     return { status: "ok", schedule: toSchedule(data) };

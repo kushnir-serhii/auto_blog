@@ -1,5 +1,8 @@
-import { CADENCE_PRESET_KEYS, SOURCE_KINDS, SOURCES_PER_LIST_MAX } from "@/features/brands/schemas";
+import { CADENCE_PRESET_KEYS, DEFAULT_RUN_HOUR, SOURCE_KINDS, SOURCES_PER_LIST_MAX } from "@/features/brands/schemas";
 import type { CadencePreset, FieldIssue, ScheduleFormInput, SourceKind } from "@/features/brands/schemas";
+import { DEFAULT_TIME_ZONE, HOURS_PER_DAY, describeRunTimes, formatRunHour } from "@/features/scout/schedule-time";
+import { DEFAULT_DEDUPE_STRATEGY } from "@/features/scout/strategies";
+import type { DedupeStrategyId } from "@/features/scout/strategies";
 import type { BrandSchedule } from "@/lib/db/brands";
 
 // State shared by the schedule form (client) and saveScheduleAction. Pure: no server-only imports.
@@ -9,11 +12,21 @@ import type { BrandSchedule } from "@/lib/db/brands";
 export type ScheduleFormValues = {
   preset: CadencePreset;
   sources: Record<SourceKind, string[]>;
+  // Hour of the (first) run in `timezone`; kept while the cadence is manual.
+  runHour: number;
+  timezone: string;
+  dedupe: DedupeStrategyId;
+  // Never saved with a run time (no schedule row, or an inactive row with `run_hour` null): the form
+  // switches the zone to the browser's after mount. Running rows saved before 004 stay on UTC.
+  preferBrowserZone: boolean;
 };
 
 export type ScheduleErrors = {
   // Cadence (paths "preset" and "active").
   preset?: string;
+  runHour?: string;
+  timezone?: string;
+  dedupe?: string;
   // Whole schedule, e.g. "add at least one source" (path "sources").
   sources?: string;
   // One list, e.g. over the limit (path "sources.rss").
@@ -29,19 +42,62 @@ export type ScheduleFormState =
 
 export const SCHEDULE_NEEDS_FIXING = "Some fields need fixing. Check the marked rows and fields below.";
 
-export const CADENCE_OPTIONS: ReadonlyArray<{ preset: CadencePreset; label: string; hint: string }> = [
-  { preset: "manual", label: "Manual only (off)", hint: "The schedule is off. The scout runs only when you start it." },
-  { preset: "daily_0700", label: "Daily at 07:00 UTC", hint: "On: the scout runs every day at 07:00 UTC." },
-  { preset: "every_12h", label: "Every 12 hours (UTC)", hint: "On: the scout runs at 00:00 and 12:00 UTC." },
-  {
-    preset: "every_6h",
-    label: "Every 6 hours (UTC)",
-    hint: "On: the scout runs at 00:00, 06:00, 12:00 and 18:00 UTC.",
-  },
+const MANUAL_HINT = "The schedule is off. The scout runs only when you start it.";
+
+export const CADENCE_OPTIONS: ReadonlyArray<{ preset: CadencePreset; label: string }> = [
+  { preset: "manual", label: "Manual only (off)" },
+  { preset: "daily_0700", label: "Daily" },
+  { preset: "every_12h", label: "Every 12 hours" },
+  { preset: "every_6h", label: "Every 6 hours" },
 ];
 
-export const cadenceHint = (preset: CadencePreset): string =>
-  CADENCE_OPTIONS.find((option) => option.preset === preset)?.hint ?? "";
+// "Runs at 09:00 and 21:00, Europe/Kyiv." / the manual hint.
+export const cadenceHint = (preset: CadencePreset, runHour: number, timezone: string): string =>
+  preset === "manual" ? MANUAL_HINT : `Runs at ${describeRunTimes(preset, runHour, timezone)}.`;
+
+export const RUN_HOUR_OPTIONS: ReadonlyArray<{ value: number; label: string }> = Array.from(
+  { length: HOURS_PER_DAY },
+  (_, hour) => ({ value: hour, label: formatRunHour(hour) }),
+);
+
+const RUN_HOUR_HINTS: Record<CadencePreset, string> = {
+  manual: "",
+  daily_0700: "When the daily run starts.",
+  every_12h: "The first run of the day; the next one is 12 hours later.",
+  every_6h: "The first run of the day; then every 6 hours.",
+};
+
+export const runHourHint = (preset: CadencePreset): string => RUN_HOUR_HINTS[preset];
+
+export const TIME_ZONE_HINT = "Run times follow this zone, daylight saving included.";
+
+// The short list of the time-zone select; the browser's zone and the stored one are added if missing.
+export const TIME_ZONE_CHOICES = ["UTC", "Europe/Kyiv", "Europe/Warsaw", "Europe/London", "America/New_York"] as const;
+
+const resolvedZone = (zone: string): string | null => {
+  try {
+    return new Intl.DateTimeFormat("en-US", { timeZone: zone }).resolvedOptions().timeZone;
+  } catch {
+    return null;
+  }
+};
+
+// A browser zone that is an alias of a listed one (Chromium reports "Europe/Kiev", "Etc/UTC") → the
+// listed name, so the list doesn't show the same zone twice. Other zones are returned as they are.
+export const toListedTimeZone = (zone: string): string => {
+  if (TIME_ZONE_CHOICES.some((choice) => choice === zone)) return zone;
+  const resolved = resolvedZone(zone);
+  if (resolved === null) return zone;
+  return TIME_ZONE_CHOICES.find((choice) => resolvedZone(choice) === resolved) ?? zone;
+};
+
+export const timeZoneOptions = (extra: ReadonlyArray<string | null | undefined>): string[] => {
+  const options: string[] = [...TIME_ZONE_CHOICES];
+  for (const zone of extra) if (zone && !options.includes(zone)) options.push(zone);
+  return options;
+};
+
+export const DEDUPE_HINT = "Used by scheduled runs and Search now.";
 
 export const SOURCE_LIST_COPY: Record<
   SourceKind,
@@ -80,21 +136,48 @@ const isCadencePreset = (value: string): value is CadencePreset => CADENCE_PRESE
 
 // Stored schedule → form. No schedule row yet (brands seeded before 003): manual with empty lists;
 // saving creates the row. An active custom cron (not a preset) starts on the daily preset so it stays on.
+// The run hour starts on the stored (or pre-004 cron) hour, else DEFAULT_RUN_HOUR.
 export const scheduleToFormValues = (schedule: BrandSchedule | null): ScheduleFormValues => {
-  if (!schedule) return { preset: "manual", sources: { rss: [], subreddits: [], queries: [] } };
-  const preset = schedule.preset ?? "daily_0700";
+  if (!schedule) {
+    return {
+      preset: "manual",
+      sources: { rss: [], subreddits: [], queries: [] },
+      runHour: DEFAULT_RUN_HOUR,
+      timezone: DEFAULT_TIME_ZONE,
+      dedupe: DEFAULT_DEDUPE_STRATEGY,
+      preferBrowserZone: true,
+    };
+  }
   return {
-    preset,
+    preset: schedule.preset ?? "daily_0700",
     sources: {
       rss: [...schedule.sources.rss],
       subreddits: [...schedule.sources.subreddits],
       queries: [...schedule.sources.queries],
     },
+    runHour: schedule.runHour ?? DEFAULT_RUN_HOUR,
+    timezone: schedule.timezone,
+    dedupe: schedule.dedupe,
+    preferBrowserZone: schedule.storedRunHour === null && !schedule.active,
   };
 };
 
 const strings = (formData: FormData, name: string): string[] =>
   formData.getAll(name).filter((value): value is string => typeof value === "string");
+
+// A missing field reads as undefined (the schema default applies); a sent value is passed as is.
+const optionalString = (formData: FormData, name: string): string | undefined => {
+  const value = formData.get(name);
+  return typeof value === "string" ? value : undefined;
+};
+
+// "" → null (no run time picked); "9" → 9; anything else is passed through so the schema reports it.
+const readRunHour = (value: string | undefined): unknown => {
+  if (value === undefined) return undefined;
+  const trimmed = value.trim();
+  if (trimmed === "") return null;
+  return /^\d{1,2}$/.test(trimmed) ? Number(trimmed) : trimmed;
+};
 
 // Raw form data → schema input. Rows come in DOM order, so issue indexes match the rows on screen.
 // An unknown preset is passed through as is so the shared schema reports it.
@@ -105,6 +188,9 @@ export const readScheduleFormData = (formData: FormData): unknown => {
     preset: presetValue,
     active: isCadencePreset(presetValue) && presetValue !== "manual",
     sources: { rss: strings(formData, "rss"), subreddits: strings(formData, "subreddits"), queries: strings(formData, "queries") },
+    runHour: readRunHour(optionalString(formData, "runHour")),
+    timezone: optionalString(formData, "timezone"),
+    dedupe: optionalString(formData, "dedupe"),
   };
 };
 
@@ -112,6 +198,9 @@ export const toScheduleFormInput = (values: ScheduleFormValues): ScheduleFormInp
   preset: values.preset,
   active: values.preset !== "manual",
   sources: values.sources,
+  runHour: values.runHour,
+  timezone: values.timezone,
+  dedupe: values.dedupe,
 });
 
 const emptyErrors = (): ScheduleErrors => ({ lists: {}, rows: { rss: {}, subreddits: {}, queries: {} } });
@@ -125,6 +214,8 @@ export const toScheduleErrors = (issues: readonly FieldIssue[]): ScheduleErrors 
     const [head, kind, index] = issue.path.split(".");
     if (head === "preset" || head === "active") {
       errors.preset ??= issue.message;
+    } else if (head === "runHour" || head === "timezone" || head === "dedupe") {
+      errors[head] ??= issue.message;
     } else if (head === "sources" && kind === undefined) {
       errors.sources ??= issue.message;
     } else if (head === "sources" && kind !== undefined && isSourceKind(kind)) {
@@ -138,6 +229,9 @@ export const toScheduleErrors = (issues: readonly FieldIssue[]): ScheduleErrors 
 
 export const hasScheduleErrors = (errors: ScheduleErrors): boolean =>
   errors.preset !== undefined ||
+  errors.runHour !== undefined ||
+  errors.timezone !== undefined ||
+  errors.dedupe !== undefined ||
   errors.sources !== undefined ||
   Object.keys(errors.lists).length > 0 ||
   SOURCE_KINDS.some((kind) => Object.keys(errors.rows[kind]).length > 0);

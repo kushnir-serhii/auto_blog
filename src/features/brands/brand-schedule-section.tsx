@@ -25,7 +25,7 @@ export const BrandScheduleSection = ({ brandId, schedule }: BrandScheduleSection
     <BrandSection
       id="brand-schedule-heading"
       title="Scout schedule"
-      description="How often the scout looks for new topics for this brand, and where. Times are UTC."
+      description="When the scout looks for new topics for this brand, where, and how it skips repeats."
     >
       {notice ? (
         <p className="flex items-start gap-2 rounded-lg bg-muted px-3 py-2 text-sm dark:bg-muted/50">

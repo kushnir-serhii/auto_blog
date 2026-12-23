@@ -1,8 +1,7 @@
-import { CADENCE_PRESET_KEYS } from "@/features/brands/schemas";
-import type { RunningCadencePreset } from "@/features/brands/schemas";
-
 // Schedule run times for the Topic Scout (spec 004 slice 5). Pure and client-safe: the hourly
-// dispatcher (`scout-dispatch`) and the schedule form (slice 6) both use it.
+// dispatcher (`scout-dispatch`) and the schedule form (slice 6) both use it. No imports: the brand
+// schemas (src/features/brands/schemas.ts) build their cadence presets from SCHEDULE_CADENCES and parse
+// crons with this file, so importing them back would be circular.
 //
 // Model: a running cadence (the running preset keys; `daily_0700` stays the stored key for "daily" for
 // compatibility, its hour now comes from `run_hour`), a run hour 0–23 and an IANA time zone.
@@ -22,11 +21,9 @@ import type { RunningCadencePreset } from "@/features/brands/schemas";
 // - zones with :30 / :45 offsets (Asia/Kolkata): the dispatcher sees local HH:30, so runs happen at
 //   HH:30 local.
 
-export type ScheduleCadence = RunningCadencePreset;
-
-export const SCHEDULE_CADENCES: readonly ScheduleCadence[] = CADENCE_PRESET_KEYS.filter(
-  (key): key is ScheduleCadence => key !== "manual",
-);
+// The running cadence preset keys (`CADENCE_PRESET_KEYS` minus "manual").
+export const SCHEDULE_CADENCES = ["daily_0700", "every_12h", "every_6h"] as const;
+export type ScheduleCadence = (typeof SCHEDULE_CADENCES)[number];
 
 export const DEFAULT_TIME_ZONE = "UTC";
 export const HOURS_PER_DAY = 24;
@@ -37,7 +34,7 @@ const CADENCE_STEP: Readonly<Record<ScheduleCadence, number>> = {
   every_6h: 6,
 };
 
-const isRunHour = (value: number): boolean => Number.isInteger(value) && value >= 0 && value < HOURS_PER_DAY;
+export const isRunHour = (value: number): boolean => Number.isInteger(value) && value >= 0 && value < HOURS_PER_DAY;
 
 const assertRunHour = (runHour: number): void => {
   if (!isRunHour(runHour)) throw new RangeError(`run hour must be an integer 0–23, got ${runHour}`);
@@ -157,7 +154,8 @@ export const isScheduleDue = (schedule: DueCheckSchedule, now: Date): boolean =>
   return false;
 };
 
-const pad = (hour: number): string => `${String(hour).padStart(2, "0")}:00`;
+// 9 → "09:00".
+export const formatRunHour = (hour: number): string => `${String(hour).padStart(2, "0")}:00`;
 
 const joinList = (items: string[]): string => {
   if (items.length <= 1) return items.join("");
@@ -166,4 +164,4 @@ const joinList = (items: string[]): string => {
 
 // "09:00 and 21:00, Europe/Kyiv" — for the schedule form hint and the brands list.
 export const describeRunTimes = (cadence: ScheduleCadence, runHour: number, timeZone: string): string =>
-  `${joinList(runHours(cadence, runHour).map(pad))}, ${timeZone.trim() || DEFAULT_TIME_ZONE}`;
+  `${joinList(runHours(cadence, runHour).map(formatRunHour))}, ${timeZone.trim() || DEFAULT_TIME_ZONE}`;
