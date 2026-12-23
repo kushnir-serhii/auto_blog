@@ -1,0 +1,88 @@
+import { TopicsBrandFilter } from "@/features/topics/topics-brand-filter";
+import { TopicsBrandNotFound } from "@/features/topics/topics-brand-not-found";
+import { TopicsEmpty } from "@/features/topics/topics-empty";
+import { TopicsError } from "@/features/topics/topics-error";
+import { TopicsInbox } from "@/features/topics/topics-inbox";
+import { TopicsNoBrands } from "@/features/topics/topics-no-brands";
+import { TopicsNotConfigured } from "@/features/topics/topics-not-configured";
+import { TopicsPagination } from "@/features/topics/topics-pagination";
+import { TopicsRetryButton } from "@/features/topics/topics-retry-button";
+import { TopicsStatusTabs } from "@/features/topics/topics-status-tabs";
+import { parseTopicsParams, requestTime, searchHref } from "@/features/topics/format";
+import { topicModuleActions } from "@/features/topics/module-actions";
+import type { TopicModuleAction } from "@/features/topics/module-actions";
+import { listBrands } from "@/lib/db/brands";
+import { countInboxTopics, listInboxTopics } from "@/lib/db/topics-inbox";
+
+type TopicsContentProps = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+// Request-time (session cookie + ?status= / ?brand= / ?page=): render inside <Suspense>.
+export const TopicsContent = async ({ searchParams }: TopicsContentProps) => {
+  const params = parseTopicsParams(await searchParams);
+  const [brands, counts, list] = await Promise.all([
+    listBrands(),
+    countInboxTopics({ brandId: params.brandId }),
+    listInboxTopics({ status: params.status, brandId: params.brandId, page: params.page }),
+  ]);
+
+  const results = [brands, counts, list];
+  if (results.some((result) => result.status === "not_configured")) return <TopicsNotConfigured />;
+  const failed = results.find((result) => result.status === "error");
+  if (failed?.status === "error") return <TopicsError message={failed.message} action={<TopicsRetryButton />} />;
+  // listBrands never returns not_found; read it as "no brands".
+  if (brands.status !== "ok" || brands.brands.length === 0) return <TopicsNoBrands />;
+  if (counts.status !== "ok" || list.status !== "ok") return <TopicsBrandNotFound status={params.status} />;
+
+  // Read once per request, after the data reads (request-time), and passed down so the relative dates
+  // match between the server render and hydration.
+  const now = requestTime();
+  const brandIds = brands.brands.map((brand) => brand.id);
+  const filtered = brands.brands.find((brand) => brand.id === params.brandId) ?? null;
+  const moduleActions: Record<string, readonly TopicModuleAction[]> = Object.fromEntries(
+    brands.brands.map((brand) => [
+      brand.id,
+      topicModuleActions(brand.enabledModules.map((module) => ({ module, enabled: true }))),
+    ]),
+  );
+  const showFilter = brands.brands.length > 1 || filtered !== null;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <TopicsStatusTabs active={params.status} brandId={params.brandId} counts={counts.counts} />
+        {showFilter ? (
+          <TopicsBrandFilter
+            status={params.status}
+            brandId={params.brandId}
+            brands={brands.brands.map(({ id, name }) => ({ id, name }))}
+          />
+        ) : null}
+      </div>
+      <TopicsInbox
+        // A new tab, brand or page starts with a fresh list and no pending Undo.
+        key={`${params.status}:${params.brandId ?? ""}:${params.page}`}
+        tab={params.status}
+        topics={list.topics}
+        now={now}
+        moduleActions={moduleActions}
+        empty={
+          <TopicsEmpty
+            tab={params.status}
+            brand={filtered ? { id: filtered.id, name: filtered.name } : null}
+            searchHref={searchHref(params.brandId, brandIds)}
+          />
+        }
+        pagination={
+          <TopicsPagination
+            status={params.status}
+            brandId={params.brandId}
+            page={list.page}
+            pageCount={list.pageCount}
+          />
+        }
+      />
+    </div>
+  );
+};

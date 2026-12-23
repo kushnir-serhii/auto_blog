@@ -25,13 +25,13 @@ The owner opens **Topics** (on a phone too) and sees what the scout found for ev
   - [x] `supabase db reset` applies cleanly; types regenerated
   - [x] DB tests for every function above pass; skipped when the DB is down
 
-### [ ] 2. Topics inbox page
+### [x] 2. Topics inbox page
 - **Build:** `/topics`: page header; tabs New / Saved / Skipped with counts (`?status=`), brand filter select (`?brand=`, "All brands"), list of topic cards: title (wraps), angle, score as a small badge ("0.82"), brand name, relative date with exact UTC time in `title`, sources (up to 3 shown as links with publisher / host, "+2 more" expands; links `target="_blank" rel="noopener noreferrer"`), actions: **Save** / **Skip** (on New), **Skip** / **Move to New** (on Saved), **Restore** (on Skipped); optimistic with rollback and an announced result ("Saved. Undo"), item leaves the tab with an **Undo** for a few seconds. Module-action slot: `topicModuleActions(brandModules)` returns actions only for modules that are enabled and available (`AVAILABLE_MODULES` is empty until 007) — renders nothing now. Pagination via `?page=`. States: loading skeleton, empty per tab (New: "No new topics" + Search link / Saved / Skipped variants), filtered empty, error with retry, not configured, long titles / angles / URLs.
 - **Files:** `src/app/(dashboard)/topics/*`, `src/features/topics/*`
 - **Agent:** designer
 - **Accept:**
-  - [ ] with the local DB: 004's test topics show; Save / Skip / Undo / Restore move topics between tabs and persist on reload
-  - [ ] every state designed; 375px and 1280px, light and dark; 44px targets; results announced
+  - [x] with the local DB: 004's test topics show; Save / Skip / Undo / Restore move topics between tabs and persist on reload
+  - [x] every state designed; 375px and 1280px, light and dark; 44px targets; results announced
 
 ### [ ] 3. Focus prompt in the scout pipeline
 - **Build:** `runScoutJob` input `focus?: string` (trimmed, ≤ 300 chars, zod): the scoring prompt gets an "Owner's focus for this run" block (topics must still fit the niche; no medical claims); the focus is also searched as one extra Google News query for this run only (in the brand's first language); stored in `jobs.result.focus`; `scout-run` payload and `startScoutRunFor` / `triggerScoutRun` pass it; run stats schema accepts it. The dispatcher never sets it. A focus with no other sources is allowed (the extra query is a source).
@@ -55,9 +55,11 @@ The owner opens **Topics** (on a phone too) and sees what the scout found for ev
 ## Open questions
 - **Decided 2026-12-23 (defaults; the owner asked to continue without input and review later):** spec moved to `ready`. Tabs New / Saved / Skipped (no "Used" tab until 007 creates used topics); 20 per page; newest first; score shown as a two-decimal badge; Save / Skip are reversible with Undo; module actions only for enabled **and** built modules (none until 007); focus ≤ 300 chars, used in the prompt and as one extra Google News query, stored in `jobs.result.focus`; the Topics page search panel sits above the list; the 004 open question on concurrent starts is closed with a partial unique index and stuck jobs marked failed.
 - **Open (slice 1):** when the `scout-run` task's own `createJob` loses the one-active-run race (23505), Trigger.dev retries it; could be made non-retryable.
+- **Open (slice 2):** tab counts update when the server replies, not optimistically (fast on the local DB).
 - **Open (slice 1):** `topics_update_own` still lets an owner edit other topic columns (title, angle) through the API; existing behaviour, not used by the UI.
 
 ## Log
 | Date | Slice | Result | Notes / files |
 | --- | --- | --- | --- |
 | 2026-12-23 | 1 | done: partial unique index + `used` guard trigger, `topics-inbox.ts` (list / counts / set status), stuck jobs failed before a new run in Search now and the dispatcher, 23505 → "already running"; 377 tests green | `supabase/migrations/20261223120000_one_scout_run_per_brand.sql`, `src/lib/db/topics-inbox.ts` (+ test), `src/lib/db/jobs.ts`, `src/lib/db/scout-tasks.ts`, `src/features/scout/start-scout-run.ts`, `src/features/scout/dispatch-due-scouts.ts` (+ tests), `docs/data-model.md`, `docs/setup.md` |
+| 2026-12-23 | 2 | done: `/topics` with New / Saved / Skipped tabs + counts, brand filter, pagination, topic cards with sources ("+N more"), optimistic Save / Skip / Move to New / Restore with announced Undo (8 s, pauses on hover / focus), module-action slot (empty until 007), all states; checked with Playwright on the local DB at 375 / 1280, light / dark; 397 tests green | `src/app/(dashboard)/topics/{page,loading,error}.tsx`, `src/features/topics/*` |
