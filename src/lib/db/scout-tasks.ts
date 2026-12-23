@@ -170,3 +170,24 @@ export const getLatestScoutJob = async (client: DbClient, brandId: string): Prom
     updatedAt: data.updated_at,
   };
 };
+
+// Error text a stuck job gets when it is replaced by a new run.
+export const STUCK_JOB_ERROR = "stuck";
+
+// Marks a scout job that looks stuck as failed ("stuck"), but only while it is still queued /
+// running and hasn't changed since `staleBefore` (ISO time): a job that moved on in the meantime is
+// left alone. Returns whether the job was failed.
+export const failStuckScoutJob = async (client: DbClient, jobId: string, staleBefore: string): Promise<boolean> => {
+  const id = z.uuid().parse(jobId);
+  const before = z.iso.datetime({ offset: true }).parse(staleBefore);
+  const { data, error } = await client
+    .from("jobs")
+    .update({ status: "failed", error: STUCK_JOB_ERROR })
+    .eq("id", id)
+    .eq("kind", "scout")
+    .in("status", ["queued", "running"])
+    .lt("updated_at", before)
+    .select("id");
+  if (error) throw new ScoutDbError("failStuckScoutJob", error.message, error.code);
+  return data.length > 0;
+};

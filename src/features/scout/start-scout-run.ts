@@ -6,9 +6,9 @@ import type { ScoutJobDeps } from "@/features/scout/run-scout-job";
 import { SEARCH_MESSAGES, searchErrorMessage } from "@/features/scout/search-now-state";
 import type { StartScoutRunState } from "@/features/scout/search-now-state";
 import { getBrandFor } from "@/lib/db/brands";
-import { createJob, setJobStatus } from "@/lib/db/jobs";
+import { createJob, isActiveScoutConflict, setJobStatus } from "@/lib/db/jobs";
 import { getScoutRunFor } from "@/lib/db/scout";
-import { getLatestScoutJob } from "@/lib/db/scout-tasks";
+import { failStuckScoutJob, getLatestScoutJob } from "@/lib/db/scout-tasks";
 import type { Database } from "@/lib/supabase/database.types";
 import { setUsageSink } from "@/lib/usage/record-usage";
 import { SupabaseUsageSink } from "@/lib/usage/supabase-usage-sink";
@@ -17,8 +17,11 @@ import { SupabaseUsageSink } from "@/lib/usage/supabase-usage-sink";
 // - `user` is the signed-in owner's client (RLS): the brand must be theirs, so the service role never
 //   runs for someone else's brand;
 // - `admin` is the service-role client: jobs, topics, ledger and usage writes.
-// Refuses while the brand's newest scout job is queued / running and changed < 15 min ago (older =
-// stuck, like the dispatcher) and when the saved schedule has no sources.
+// Refuses while the brand's newest scout job is queued / running and changed < 15 min ago, and when
+// the saved schedule has no sources. An older queued / running job is stuck (like the dispatcher): it
+// is marked failed ("stuck") first, since the DB allows one queued / running scout job per brand
+// (006). A concurrent start that loses that race (23505 on jobs_one_active_scout_per_brand, on either
+// path) reads as "already running".
 // With `deps.trigger` (Trigger.dev env set) the job row is created first, so polling sees it queued
 // at once, then `scout-run` is queued with the job id; otherwise the same pipeline runs inline.
 
@@ -43,8 +46,9 @@ const logFailure = (step: string, error: unknown): void => {
   console.error(`${step} failed:`, detail);
 };
 
-const isActive = (job: { status: string; updatedAt: string }, now: Date): boolean =>
-  (job.status === "queued" || job.status === "running") && now.getTime() - Date.parse(job.updatedAt) < STUCK_JOB_AFTER_MS;
+const isInProgress = (job: { status: string }): boolean => job.status === "queued" || job.status === "running";
+
+const isStuck = (job: { updatedAt: string }, now: Date): boolean => now.getTime() - Date.parse(job.updatedAt) >= STUCK_JOB_AFTER_MS;
 
 export const startScoutRunFor = async (
   clients: StartScoutRunClients,
@@ -63,7 +67,13 @@ export const startScoutRunFor = async (
 
   try {
     const latest = await getLatestScoutJob(admin, brandId);
-    if (latest && isActive(latest, now)) return { status: "error", message: SEARCH_MESSAGES.alreadyRunning };
+    if (latest && isInProgress(latest)) {
+      if (!isStuck(latest, now)) return { status: "error", message: SEARCH_MESSAGES.alreadyRunning };
+      const staleBefore = new Date(now.getTime() - STUCK_JOB_AFTER_MS).toISOString();
+      // Not failed = the job moved on since it was read. Go on: if it is still active, the unique
+      // index refuses the new job below (→ already running); if it finished, the new run is fine.
+      await failStuckScoutJob(admin, latest.id, staleBefore);
+    }
 
     if (deps.trigger) {
       // scout-run's createJob is idempotent with the same id, so creating the row here is safe.
@@ -82,6 +92,7 @@ export const startScoutRunFor = async (
     setUsageSink(new SupabaseUsageSink(admin));
     await runScoutJob({ brandId, ownerId, jobId }, admin, deps.run);
   } catch (error) {
+    if (isActiveScoutConflict(error)) return { status: "error", message: SEARCH_MESSAGES.alreadyRunning };
     logFailure("startScoutRun", error);
     return { status: "error", message: searchErrorMessage(error) };
   }

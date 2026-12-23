@@ -223,10 +223,44 @@ describe.skipIf(!reachable)("startScoutRunFor on the local DB (fixture mode)", (
     });
     expect(await scoutJobs(freelancer)).toHaveLength(before.length);
 
+    // 16 minutes on, the job is stuck: it is marked failed ("stuck") and the new run goes ahead (the
+    // DB allows one queued / running scout job per brand).
     const later = new Date(Date.now() + 16 * 60_000);
     const stuck = await startScoutRunFor(clients(), owner().id, freelancer, { run: runDeps, now: () => later });
     expect(stuck.status).toBe("finished");
-    await setJobStatus(service, jobId, "failed", "test cleanup");
+    const row = await service.from("jobs").select("status, error").eq("id", jobId).single();
+    expect(row.data).toEqual({ status: "failed", error: "stuck" });
+  }, 30_000);
+
+  it("reads a start refused by the one-active-run index as already running, on both paths", async () => {
+    // An active job that isn't the newest one (as when another start raced ours): the "latest job"
+    // check passes, so the unique index on jobs is what refuses the new job.
+    const minuteAgo = new Date(Date.now() - 60_000).toISOString();
+    const active = await service
+      .from("jobs")
+      .insert({ owner_id: owner().id, brand_id: calmisu, kind: "scout", status: "running", created_at: minuteAgo })
+      .select("id")
+      .single();
+    if (active.error) throw new Error(active.error.message);
+    const newer = await service
+      .from("jobs")
+      .insert({ owner_id: owner().id, brand_id: calmisu, kind: "scout", status: "succeeded" })
+      .select("id")
+      .single();
+    if (newer.error) throw new Error(newer.error.message);
+    const before = await scoutJobs(calmisu);
+
+    const triggered: ScoutRunPayload[] = [];
+    expect(
+      await startScoutRunFor(clients(), owner().id, calmisu, { trigger: async (payload) => void triggered.push(payload) }),
+    ).toEqual({ status: "error", message: SEARCH_MESSAGES.alreadyRunning });
+    expect(await startScoutRunFor(clients(), owner().id, calmisu, { run: runDeps })).toEqual({
+      status: "error",
+      message: SEARCH_MESSAGES.alreadyRunning,
+    });
+    expect(triggered).toEqual([]);
+    expect(await scoutJobs(calmisu)).toHaveLength(before.length);
+    await setJobStatus(service, active.data.id, "failed", "test cleanup");
   }, 30_000);
 
   it("refuses another owner's brand without creating a job", async () => {

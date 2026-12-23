@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { jobIdForRun } from "@/lib/db/jobs";
-import { getLatestScoutJob, listActiveSchedules } from "@/lib/db/scout-tasks";
+import { failStuckScoutJob, getLatestScoutJob, listActiveSchedules } from "@/lib/db/scout-tasks";
 import type { ActiveSchedule, LatestScoutJob } from "@/lib/db/scout-tasks";
 import type { Database } from "@/lib/supabase/database.types";
 import { DEFAULT_TIME_ZONE, isScheduleDue, isValidTimeZone, utcHourStart } from "@/features/scout/schedule-time";
@@ -12,8 +12,10 @@ import { DEFAULT_TIME_ZONE, isScheduleDue, isValidTimeZone, utcHourStart } from 
 //   and Trigger.dev's idempotency key covers the window before scout-run creates it. The jobs row is created by scout-run
 //   (`createJob` is idempotent with the fixed id), not here.
 // - A brand whose newest scout job is queued / running and changed less than 15 minutes ago is
-//   skipped (a run takes ≤ 60 s plus retries). An older one is treated as stuck: a new run starts and
-//   the stuck job is left as it is (reported in the result, the run log shows it).
+//   skipped (a run takes ≤ 60 s plus retries). An older one is treated as stuck: it is marked failed
+//   ("stuck") first, because the DB allows one queued / running scout job per brand (006), then a new
+//   run starts. A stuck job that moved on meanwhile is left alone and the brand skipped as in
+//   progress; a failed write skips the brand too (the next hour retries).
 
 type DbClient = SupabaseClient<Database>;
 
@@ -30,9 +32,11 @@ export type ScoutTrigger = (items: ScoutTriggerItem[]) => Promise<void>;
 export type DispatchDb = {
   listActiveSchedules: (client: DbClient) => Promise<ActiveSchedule[]>;
   getLatestScoutJob: (client: DbClient, brandId: string) => Promise<LatestScoutJob | null>;
+  // Fails a stuck job unless it changed since `staleBefore`; false = it moved on.
+  failStuckJob: (client: DbClient, jobId: string, staleBefore: string) => Promise<boolean>;
 };
 
-export type DispatchSkipReason = "run_in_progress" | "already_started" | "invalid_timezone";
+export type DispatchSkipReason = "run_in_progress" | "already_started" | "invalid_timezone" | "stuck_job_not_cleared";
 
 export type DispatchResult = {
   hour: string;
@@ -40,7 +44,7 @@ export type DispatchResult = {
   due: number;
   triggered: ScoutTriggerItem[];
   skipped: { brandId: string; reason: DispatchSkipReason }[];
-  // Queued / running jobs older than STUCK_JOB_AFTER_MS that got a new run anyway.
+  // Queued / running jobs older than STUCK_JOB_AFTER_MS, marked failed ("stuck") before a new run.
   stuckJobIds: string[];
 };
 
@@ -51,7 +55,7 @@ export type DispatchInput = {
   db?: DispatchDb;
 };
 
-const DEFAULT_DB: DispatchDb = { listActiveSchedules, getLatestScoutJob };
+const DEFAULT_DB: DispatchDb = { listActiveSchedules, getLatestScoutJob, failStuckJob: failStuckScoutJob };
 
 const isInProgress = (job: LatestScoutJob | null): job is LatestScoutJob =>
   job !== null && (job.status === "queued" || job.status === "running");
@@ -78,25 +82,38 @@ export const dispatchDueScouts = async ({ now, client, trigger, db = DEFAULT_DB 
 
   const latest = await Promise.all(due.map((schedule) => db.getLatestScoutJob(client, schedule.brandId)));
 
+  const staleBefore = new Date(now.getTime() - STUCK_JOB_AFTER_MS).toISOString();
   const triggered: ScoutTriggerItem[] = [];
   const stuckJobIds: string[] = [];
-  due.forEach((schedule, index) => {
+  // Sequential: a handful of brands, and a stuck job is rare.
+  for (const [index, schedule] of due.entries()) {
     const job = latest[index] ?? null;
     const jobId = scoutJobIdForHour(schedule.brandId, hour);
     // This hour's own job exists: an earlier dispatch of this hour already started it.
     if (job?.id === jobId) {
       skipped.push({ brandId: schedule.brandId, reason: "already_started" });
-      return;
+      continue;
     }
     if (isInProgress(job)) {
       if (now.getTime() - Date.parse(job.updatedAt) < STUCK_JOB_AFTER_MS) {
         skipped.push({ brandId: schedule.brandId, reason: "run_in_progress" });
-        return;
+        continue;
+      }
+      let failed: boolean;
+      try {
+        failed = await db.failStuckJob(client, job.id, staleBefore);
+      } catch {
+        skipped.push({ brandId: schedule.brandId, reason: "stuck_job_not_cleared" });
+        continue;
+      }
+      if (!failed) {
+        skipped.push({ brandId: schedule.brandId, reason: "run_in_progress" });
+        continue;
       }
       stuckJobIds.push(job.id);
     }
     triggered.push({ payload: { brandId: schedule.brandId, jobId }, idempotencyKey: scoutRunKey(schedule.brandId, hour) });
-  });
+  }
 
   if (triggered.length > 0) await trigger(triggered);
   return { hour, active: schedules.length, due: due.length, triggered, skipped, stuckJobIds };

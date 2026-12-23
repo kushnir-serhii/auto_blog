@@ -49,6 +49,14 @@ export class JobWriteError extends Error {
   }
 }
 
+// Partial unique index (006): at most one queued / running scout job per brand.
+export const ACTIVE_SCOUT_JOB_INDEX = "jobs_one_active_scout_per_brand";
+const UNIQUE_VIOLATION = "23505";
+
+// True for the error createJob throws when the brand already has a queued / running scout job.
+export const isActiveScoutConflict = (error: unknown): boolean =>
+  error instanceof JobWriteError && error.code === UNIQUE_VIOLATION && error.message.includes(ACTIVE_SCOUT_JOB_INDEX);
+
 // Creates a `queued` job. With a fixed `id` it is idempotent: an existing job with that id and the
 // same owner is returned as it is (a different owner throws).
 export const createJob = async (client: DbClient, input: CreateJobInput): Promise<Job> => {

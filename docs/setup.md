@@ -55,6 +55,7 @@ Apply in this order to the Supabase project (SQL editor, or `supabase db push` b
 | `20261222140000_scout_schedule_per_brand.sql` | 003 | one scout schedule per brand, cron not blank |
 | `20261222140100_create_brand_function.sql` | 003 | `create_brand()`: brand + all modules off + inactive schedule in one transaction |
 | `20261223100000_topic_scout.sql` | 004 | `topics.job_id`, `topic_embeddings` (pgvector, per provider) + `match_brand_topics()`, schedule run hour / time zone / dedupe, `jobs.result` |
+| `20261223120000_one_scout_run_per_brand.sql` | 006 | one queued / running scout job per brand (partial unique index; older duplicates are marked failed first), `topics.status = 'used'` settable by the service role only (trigger) |
 
 ## Edge Functions to deploy
 Owner only; agents never deploy or call them.

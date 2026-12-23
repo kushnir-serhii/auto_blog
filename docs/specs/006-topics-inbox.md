@@ -1,6 +1,6 @@
 # 006 — Topics inbox
 
-**Status:** ready · **Depends on:** 003, 004 · **Route(s):** `/topics`
+**Status:** in-progress · **Depends on:** 003, 004 · **Route(s):** `/topics`
 
 ## Goal
 The owner opens **Topics** (on a phone too) and sees what the scout found for every brand: title, one-line angle, score, brand, when, and the sources behind it. They triage with **Save** or **Skip** (and undo), filter by brand and status, and can start a search right there for one brand with an optional **focus** ("this week: sleep and screens") that steers that run only. Module actions (Blog, IG) appear on a topic only for modules the brand has on; none are built yet, so 007 adds the first (Blog). When it's done the core loop of the MVP works end to end: schedule or Search → topics → Save / Skip.
@@ -17,13 +17,13 @@ The owner opens **Topics** (on a phone too) and sees what the scout found for ev
 
 ## Slices
 
-### [ ] 1. Inbox data layer + one run per brand
+### [x] 1. Inbox data layer + one run per brand
 - **Build:** migration above (+ types). `src/lib/db/topics-inbox.ts` (cookie client, filtered by owner through brands): `listInboxTopics({ status, brandId?, page })` → topics with brand name, angle, score, sources (lenient parse), created_at, newest first, 20 per page, total; `countInboxTopics({ brandId? })` → counts per status; `setTopicStatus(id, status)` (`new | saved | skipped` only; `used` topics refuse with a readable message) → updated row; results as `ok | not_configured | not_found | error` unions like `brands.ts`. Stuck-job handling in `start-scout-run.ts` and `dispatch-due-scouts.ts` (mark stuck → failed, then create); a unique-violation on create maps to "A search is already running for this brand." Local DB tests: list / counts / filter / pagination, status change, `used` refused, other owner can't read or change, second queued scout job for a brand fails, stuck job replaced.
 - **Files:** `supabase/migrations/*`, `src/lib/supabase/database.types.ts`, `src/lib/db/topics-inbox.ts`, `src/features/scout/start-scout-run.ts`, `src/features/scout/dispatch-due-scouts.ts`, tests, `docs/data-model.md`, `docs/setup.md`
 - **Agent:** backend
 - **Accept:**
-  - [ ] `supabase db reset` applies cleanly; types regenerated
-  - [ ] DB tests for every function above pass; skipped when the DB is down
+  - [x] `supabase db reset` applies cleanly; types regenerated
+  - [x] DB tests for every function above pass; skipped when the DB is down
 
 ### [ ] 2. Topics inbox page
 - **Build:** `/topics`: page header; tabs New / Saved / Skipped with counts (`?status=`), brand filter select (`?brand=`, "All brands"), list of topic cards: title (wraps), angle, score as a small badge ("0.82"), brand name, relative date with exact UTC time in `title`, sources (up to 3 shown as links with publisher / host, "+2 more" expands; links `target="_blank" rel="noopener noreferrer"`), actions: **Save** / **Skip** (on New), **Skip** / **Move to New** (on Saved), **Restore** (on Skipped); optimistic with rollback and an announced result ("Saved. Undo"), item leaves the tab with an **Undo** for a few seconds. Module-action slot: `topicModuleActions(brandModules)` returns actions only for modules that are enabled and available (`AVAILABLE_MODULES` is empty until 007) — renders nothing now. Pagination via `?page=`. States: loading skeleton, empty per tab (New: "No new topics" + Search link / Saved / Skipped variants), filtered empty, error with retry, not configured, long titles / angles / URLs.
@@ -54,7 +54,10 @@ The owner opens **Topics** (on a phone too) and sees what the scout found for ev
 
 ## Open questions
 - **Decided 2026-12-23 (defaults; the owner asked to continue without input and review later):** spec moved to `ready`. Tabs New / Saved / Skipped (no "Used" tab until 007 creates used topics); 20 per page; newest first; score shown as a two-decimal badge; Save / Skip are reversible with Undo; module actions only for enabled **and** built modules (none until 007); focus ≤ 300 chars, used in the prompt and as one extra Google News query, stored in `jobs.result.focus`; the Topics page search panel sits above the list; the 004 open question on concurrent starts is closed with a partial unique index and stuck jobs marked failed.
+- **Open (slice 1):** when the `scout-run` task's own `createJob` loses the one-active-run race (23505), Trigger.dev retries it; could be made non-retryable.
+- **Open (slice 1):** `topics_update_own` still lets an owner edit other topic columns (title, angle) through the API; existing behaviour, not used by the UI.
 
 ## Log
 | Date | Slice | Result | Notes / files |
 | --- | --- | --- | --- |
+| 2026-12-23 | 1 | done: partial unique index + `used` guard trigger, `topics-inbox.ts` (list / counts / set status), stuck jobs failed before a new run in Search now and the dispatcher, 23505 → "already running"; 377 tests green | `supabase/migrations/20261223120000_one_scout_run_per_brand.sql`, `src/lib/db/topics-inbox.ts` (+ test), `src/lib/db/jobs.ts`, `src/lib/db/scout-tasks.ts`, `src/features/scout/start-scout-run.ts`, `src/features/scout/dispatch-due-scouts.ts` (+ tests), `docs/data-model.md`, `docs/setup.md` |
