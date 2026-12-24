@@ -1,25 +1,26 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { LightbulbIcon } from "lucide-react";
-import { EmptyState } from "@/components/empty-state";
+import { Suspense } from "react";
 import { PageHeader } from "@/components/layout/page-header";
-import { Button } from "@/components/ui/button";
+import { TOPICS_DESCRIPTION } from "@/features/topics/format";
+import { TopicsContent } from "@/features/topics/topics-content";
+import { TopicsNotConfigured } from "@/features/topics/topics-not-configured";
+import { TopicsSkeleton } from "@/features/topics/topics-skeleton";
+import { isSupabaseConfigured } from "@/lib/env";
 
 export const metadata: Metadata = { title: "Topics" };
 
-const TopicsPage = () => (
+// Without Supabase env: static empty state (route stays ○). With env: the session and ?status= /
+// ?brand= / ?page= are read inside <Suspense>, so the header stays in the static shell.
+const TopicsPage = ({ searchParams }: PageProps<"/topics">) => (
   <>
-    <PageHeader title="Topics" description="Ideas the scout found, scored and ranked." />
-    <EmptyState
-      icon={LightbulbIcon}
-      title="No topics yet"
-      description="The scout will post here after its first run."
-      action={
-        <Button asChild variant="outline">
-          <Link href="/brands">Set up a brand</Link>
-        </Button>
-      }
-    />
+    <PageHeader title="Topics" description={TOPICS_DESCRIPTION} />
+    {isSupabaseConfigured() ? (
+      <Suspense fallback={<TopicsSkeleton />}>
+        <TopicsContent searchParams={searchParams} />
+      </Suspense>
+    ) : (
+      <TopicsNotConfigured />
+    )}
   </>
 );
 

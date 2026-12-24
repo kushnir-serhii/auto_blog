@@ -1,10 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { EMPTY_SOURCES } from "@/features/brands/schemas";
 import type { Sources } from "@/features/brands/schemas";
 import { cosineSimilarity } from "@/features/scout/dedupe/cosine-similarity";
 import { dedupeItems, SIMILAR_LOOKUP_CONCURRENCY } from "@/features/scout/dedupe/dedupe-items";
 import { DEDUPE_THRESHOLDS } from "@/features/scout/dedupe/dedupe-thresholds";
 import { mapWithConcurrency } from "@/features/scout/dedupe/map-with-concurrency";
+import { focusSchema, withFocusQuery } from "@/features/scout/focus";
 import { pickTopics, selectScoringItems, topicEmbeddingText } from "@/features/scout/pick-topics";
 import type { PickedTopic } from "@/features/scout/pick-topics";
 import { FAILED_SOURCE_REASON_MAX, scoutRunStatsSchema } from "@/features/scout/run-stats";
@@ -53,6 +55,10 @@ export const scoutJobInputSchema = z.object({
   ownerId: z.uuid().optional(),
   // Fixed job id: Search now / the dispatcher pass one; the task falls back to jobIdForRun(run id).
   jobId: z.uuid(),
+  // Owner's focus for this run only (006): trimmed, ≤ 300 chars, blank = none. Goes into the scoring
+  // prompt, is searched as one extra Google News query and is stored in `jobs.result.focus`.
+  // Search now sets it; the dispatcher never does.
+  focus: focusSchema,
 });
 
 export type ScoutJobInput = z.input<typeof scoutJobInputSchema>;
@@ -100,7 +106,7 @@ const toFailedSource = (failure: SourceFailure): ScoutRunStatsInput["failedSourc
 const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : "unknown error");
 
 // Stats for a job whose earlier attempt saved topics but died before writing its stats.
-const resumedStats = (strategy: DedupeStrategyId, saved: number, totalMs: number): ScoutRunStatsInput => ({
+const resumedStats = (strategy: DedupeStrategyId, saved: number, totalMs: number, focus?: string): ScoutRunStatsInput => ({
   strategy,
   fetched: saved,
   afterBasic: saved,
@@ -109,6 +115,7 @@ const resumedStats = (strategy: DedupeStrategyId, saved: number, totalMs: number
   saved,
   failedSources: [],
   ms: { fetch: 0, dedupe: 0, score: 0, save: 0, total: totalMs },
+  ...(focus ? { focus } : {}),
 });
 
 type RunContext = {
@@ -116,6 +123,7 @@ type RunContext = {
   brand: ScoutBrand;
   job: Job;
   strategy: DedupeStrategyId;
+  focus: string | undefined;
   deps: ScoutJobDeps;
 };
 
@@ -174,7 +182,7 @@ const saveEmbeddingsFor = async (
 };
 
 const runPipeline = async (ctx: RunContext, sources: Sources): Promise<{ topicIds: string[]; stats: ScoutRunStatsInput; coins: number }> => {
-  const { client, brand, job, strategy, deps } = ctx;
+  const { client, brand, job, strategy, focus, deps } = ctx;
   const started = performance.now();
   const step = async (name: ScoutStep, ms: number) => {
     if (deps.onStep) await deps.onStep(name, ms);
@@ -213,7 +221,7 @@ const runPipeline = async (ctx: RunContext, sources: Sources): Promise<{ topicId
   const coveredTitles = recent.slice(0, COVERED_TITLES_MAX).map((topic) => topic.title);
   let picked: PickedTopic[] = [];
   if (scoring.length > 0) {
-    const prompt = buildScoutScorePrompt({ brand, items: scoring, coveredTitles });
+    const prompt = buildScoutScorePrompt({ brand, items: scoring, coveredTitles, focus });
     const scored = await (deps.runLlm ?? runLlmWithUsage)({
       jobId: job.id,
       ownerId: brand.ownerId,
@@ -263,6 +271,7 @@ const runPipeline = async (ctx: RunContext, sources: Sources): Promise<{ topicId
     saved: topicIds.length,
     failedSources: fetched.failures.slice(0, 100).map(toFailedSource),
     ms: { fetch: fetchMs, dedupe: dedupeMs, score: scoreMs, save: saveMs, total: elapsed(started) },
+    ...(focus ? { focus } : {}),
   };
   await setJobResult(client, job.id, stats);
   return { topicIds, stats, coins };
@@ -275,7 +284,7 @@ const finishResumed = async (ctx: RunContext, topics: readonly JobTopic[]): Prom
   const provider = providerOf(ctx.strategy);
   if (provider) await saveEmbeddingsFor(ctx, provider, topics);
   const stored = await getJobResult(ctx.client, ctx.job.id);
-  const stats = stored ?? resumedStats(ctx.strategy, topics.length, elapsed(started));
+  const stats = stored ?? resumedStats(ctx.strategy, topics.length, elapsed(started), ctx.focus);
   if (!stored) await setJobResult(ctx.client, ctx.job.id, stats);
   return { stats, coins: await getJobUsageCoins(ctx.client, ctx.job.id) };
 };
@@ -286,7 +295,7 @@ const markFailed = async (client: DbClient, jobId: string, message: string): Pro
 };
 
 export const runScoutJob = async (input: ScoutJobInput, client: DbClient, deps: ScoutJobDeps = {}): Promise<ScoutJobResult> => {
-  const { brandId, ownerId, jobId } = scoutJobInputSchema.parse(input);
+  const { brandId, ownerId, jobId, focus } = scoutJobInputSchema.parse(input);
 
   const brand = await getScoutBrand(client, brandId);
   if (!brand || (ownerId && brand.ownerId !== ownerId)) {
@@ -311,20 +320,21 @@ export const runScoutJob = async (input: ScoutJobInput, client: DbClient, deps: 
   }
 
   const strategy = brand.schedule?.dedupe ?? "basic";
-  const ctx: RunContext = { client, brand, job, strategy, deps };
+  const ctx: RunContext = { client, brand, job, strategy, focus, deps };
   const base = { jobId, brandId: brand.id, ownerId: brand.ownerId };
 
   // Already finished (e.g. the same job id triggered twice): nothing to do.
   if (job.status === "succeeded") {
     const topics = await listJobTopics(client, jobId);
-    const stats = (await getJobResult(client, jobId)) ?? scoutRunStatsSchema.parse(resumedStats(strategy, topics.length, 0));
+    const stats = (await getJobResult(client, jobId)) ?? scoutRunStatsSchema.parse(resumedStats(strategy, topics.length, 0, focus));
     return { ...base, resumed: true, topicIds: topics.map((topic) => topic.id), stats, coins: 0 };
   }
 
   await setJobStatus(client, jobId, "running");
 
-  const sources = brand.schedule?.sources;
-  if (!sources || sourceCount(sources) === 0) {
+  // The focus query counts as a source: a focus run of a brand without saved sources is allowed.
+  const sources = withFocusQuery(brand.schedule?.sources ?? EMPTY_SOURCES, focus);
+  if (sourceCount(sources) === 0) {
     await markFailed(client, jobId, "no sources");
     throw new ScoutRunError("no_sources", "no sources");
   }

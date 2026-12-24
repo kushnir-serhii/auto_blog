@@ -2,6 +2,19 @@
 
 Everything the owner connects by hand: accounts, keys, migrations. Agents add a row here whenever a spec needs something new; they never create accounts or use real keys themselves.
 
+## Owner checklist (pending)
+Everything the agents built but couldn't switch on without you, in the order to do it. Tick items off here; details are in the sections below. Agents append to this list; they never do these steps.
+
+- [ ] **Supabase project** (002): create it, set the env vars in Vercel and Trigger.dev, follow "Production auth", create yourself as `super_admin`.
+- [ ] **Apply migrations** (002–006): every row of "Migrations to apply", in order.
+- [ ] **Claude API key** (004): `ANTHROPIC_API_KEY` in the Trigger.dev project env (and Vercel while Search now runs inline).
+- [ ] **Voyage AI key** (004): `VOYAGE_API_KEY` in the Trigger.dev env, for the `voyage` duplicate check (the default).
+- [ ] **Edge Function `embed`** (004): `supabase functions deploy embed`, only if you use the gte-small duplicate check.
+- [ ] **Trigger.dev** (004): create the project, set `TRIGGER_PROJECT_REF`, run `pnpm trigger:deploy`; in its env set `SUPABASE_*`, `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY`, `SCOUT_SOURCES=live`. Then `TRIGGER_SECRET_KEY` + `TRIGGER_PROJECT_REF` in Vercel so Search now hands runs to Trigger.dev (inline runs of 10–20 s can hit Vercel's time limit).
+- [ ] **Turn a schedule on** (004): on each brand page pick a cadence, run time and time zone.
+- [ ] **Dedupe eval** (004): `pnpm eval:dedupe --live` with the keys; copy the best thresholds into `src/features/scout/dedupe/dedupe-thresholds.ts`.
+- [ ] **Review defaults decided without you** (006): `docs/specs/006-topics-inbox.md` → Open questions.
+
 ## Accounts and keys
 
 | Service | Needed from spec | Env vars | Notes |
@@ -42,6 +55,7 @@ Apply in this order to the Supabase project (SQL editor, or `supabase db push` b
 | `20261222140000_scout_schedule_per_brand.sql` | 003 | one scout schedule per brand, cron not blank |
 | `20261222140100_create_brand_function.sql` | 003 | `create_brand()`: brand + all modules off + inactive schedule in one transaction |
 | `20261223100000_topic_scout.sql` | 004 | `topics.job_id`, `topic_embeddings` (pgvector, per provider) + `match_brand_topics()`, schedule run hour / time zone / dedupe, `jobs.result` |
+| `20261223120000_one_scout_run_per_brand.sql` | 006 | one queued / running scout job per brand (partial unique index; older duplicates are marked failed first), `topics.status = 'used'` settable by the service role only (trigger) |
 
 ## Edge Functions to deploy
 Owner only; agents never deploy or call them.

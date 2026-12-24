@@ -1,10 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { FOCUS_MAX } from "@/features/scout/focus";
 import type { ScoutRunStats } from "@/features/scout/run-stats";
 import { ScoutRunError } from "@/features/scout/scout-run-error";
 import {
   describeRunError,
   formatDedupeSummary,
+  FOCUS_SHOWN_MAX,
+  formatFocus,
   formatFound,
   formatLastRun,
   runToView,
@@ -32,6 +35,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({ createSupabaseServerClient: async () => null }));
 
 const { startScoutRunFor } = await import("@/features/scout/start-scout-run");
+const { scoutRunPayloadSchema } = await import("@/trigger/scout/scout-run");
 
 const ENV_VARS = [
   "ANTHROPIC_API_KEY",
@@ -98,6 +102,20 @@ describe("last run line", () => {
       "Last run failed Dec 23, 09:00 UTC: Not enough coins for a search.",
     );
     expect(formatLastRun(run({ status: "cancelled" }))).toBe("Last run cancelled Dec 23, 09:00 UTC.");
+  });
+
+  it("adds the run's focus, cut at a word when it's long", () => {
+    expect(formatLastRun(run({ stats: stats({ focus: "sleep and screens" }) }))).toBe(
+      'Last run Dec 23, 09:00 UTC · 4 topics · $0.0003 · Voyage dropped 7 of 38 · Focus: "sleep and screens"',
+    );
+    expect(formatFocus("sleep\n  and   screens")).toBe('Focus: "sleep and screens"');
+    const long = formatFocus(`${"word ".repeat(40)}end`);
+    expect(long.startsWith('Focus: "word word')).toBe(true);
+    expect(long.endsWith('word…"')).toBe(true);
+    expect(long.length).toBeLessThanOrEqual(FOCUS_SHOWN_MAX + 'Focus: ""'.length);
+    const noSpaces = formatFocus("x".repeat(FOCUS_MAX));
+    expect(noSpaces).toBe(`Focus: "${"x".repeat(FOCUS_SHOWN_MAX - 1)}…"`);
+    expect(formatFocus("x".repeat(FOCUS_SHOWN_MAX))).toBe(`Focus: "${"x".repeat(FOCUS_SHOWN_MAX)}"`);
   });
 
   it("summarises each duplicate check against everything fetched", () => {
@@ -223,10 +241,44 @@ describe.skipIf(!reachable)("startScoutRunFor on the local DB (fixture mode)", (
     });
     expect(await scoutJobs(freelancer)).toHaveLength(before.length);
 
+    // 16 minutes on, the job is stuck: it is marked failed ("stuck") and the new run goes ahead (the
+    // DB allows one queued / running scout job per brand).
     const later = new Date(Date.now() + 16 * 60_000);
     const stuck = await startScoutRunFor(clients(), owner().id, freelancer, { run: runDeps, now: () => later });
     expect(stuck.status).toBe("finished");
-    await setJobStatus(service, jobId, "failed", "test cleanup");
+    const row = await service.from("jobs").select("status, error").eq("id", jobId).single();
+    expect(row.data).toEqual({ status: "failed", error: "stuck" });
+  }, 30_000);
+
+  it("reads a start refused by the one-active-run index as already running, on both paths", async () => {
+    // An active job that isn't the newest one (as when another start raced ours): the "latest job"
+    // check passes, so the unique index on jobs is what refuses the new job.
+    const minuteAgo = new Date(Date.now() - 60_000).toISOString();
+    const active = await service
+      .from("jobs")
+      .insert({ owner_id: owner().id, brand_id: calmisu, kind: "scout", status: "running", created_at: minuteAgo })
+      .select("id")
+      .single();
+    if (active.error) throw new Error(active.error.message);
+    const newer = await service
+      .from("jobs")
+      .insert({ owner_id: owner().id, brand_id: calmisu, kind: "scout", status: "succeeded" })
+      .select("id")
+      .single();
+    if (newer.error) throw new Error(newer.error.message);
+    const before = await scoutJobs(calmisu);
+
+    const triggered: ScoutRunPayload[] = [];
+    expect(
+      await startScoutRunFor(clients(), owner().id, calmisu, { trigger: async (payload) => void triggered.push(payload) }),
+    ).toEqual({ status: "error", message: SEARCH_MESSAGES.alreadyRunning });
+    expect(await startScoutRunFor(clients(), owner().id, calmisu, { run: runDeps })).toEqual({
+      status: "error",
+      message: SEARCH_MESSAGES.alreadyRunning,
+    });
+    expect(triggered).toEqual([]);
+    expect(await scoutJobs(calmisu)).toHaveLength(before.length);
+    await setJobStatus(service, active.data.id, "failed", "test cleanup");
   }, 30_000);
 
   it("refuses another owner's brand without creating a job", async () => {
@@ -271,5 +323,72 @@ describe.skipIf(!reachable)("startScoutRunFor on the local DB (fixture mode)", (
       status: "error",
       message: SEARCH_MESSAGES.alreadyRunning,
     });
+  });
+
+  // Focus (006). These run on the freelancer brand without saved sources.
+  const clearSources = async (brandId: string) => {
+    const { error } = await service.from("scout_schedules").update({ sources: { rss: [], subreddits: [], queries: [] } }).eq("brand_id", brandId);
+    if (error) throw new Error(error.message);
+  };
+
+  it("refuses a focus over 300 characters with a readable message and creates no job", async () => {
+    const before = await scoutJobs(freelancer);
+    const triggered: ScoutRunPayload[] = [];
+    const result = await startScoutRunFor(
+      clients(),
+      owner().id,
+      freelancer,
+      { run: runDeps, trigger: async (payload) => void triggered.push(payload) },
+      { focus: "x".repeat(FOCUS_MAX + 1) },
+    );
+    expect(result).toEqual({ status: "error", message: SEARCH_MESSAGES.focusTooLong });
+    expect(SEARCH_MESSAGES.focusTooLong).toBe("Keep the focus to 300 characters or fewer.");
+    expect(triggered).toEqual([]);
+    expect(await scoutJobs(freelancer)).toHaveLength(before.length);
+  });
+
+  it("treats a blank focus as none: a brand without sources is still refused", async () => {
+    await clearSources(freelancer);
+    expect(await startScoutRunFor(clients(), owner().id, freelancer, { run: runDeps }, { focus: "   " })).toEqual({
+      status: "error",
+      message: SEARCH_MESSAGES.noSources,
+    });
+  });
+
+  it("runs a focus search inline for a brand without saved sources and stores the focus", async () => {
+    await clearSources(freelancer);
+    const result = await startScoutRunFor(clients(), owner().id, freelancer, { run: runDeps }, { focus: "  pricing freelance projects " });
+    expect(result.status).toBe("finished");
+    if (result.status !== "finished") return;
+    expect(result.run).toMatchObject({ status: "succeeded" });
+    expect(result.run.stats?.focus).toBe("pricing freelance projects");
+    const row = await service.from("jobs").select("result").eq("id", result.jobId).single();
+    expect(row.data?.result).toMatchObject({ focus: "pricing freelance projects" });
+  }, 30_000);
+
+  it("passes the trimmed focus in the scout-run payload, so retries reuse it", async () => {
+    const calls: ScoutRunPayload[] = [];
+    const jobId = randomUUID();
+    const result = await startScoutRunFor(
+      clients(),
+      owner().id,
+      freelancer,
+      { trigger: async (payload) => void calls.push(payload), newJobId: () => jobId },
+      { focus: " sleep and screens " },
+    );
+    expect(result).toEqual({ status: "started", jobId });
+    expect(calls).toEqual([{ brandId: freelancer, jobId, focus: "sleep and screens" }]);
+    expect(scoutRunPayloadSchema.parse(calls[0])).toEqual(calls[0]);
+    await setJobStatus(service, jobId, "failed", "test cleanup");
+  });
+});
+
+describe("scout-run payload", () => {
+  it("accepts an optional focus, drops a blank one and rejects one over 300 characters", () => {
+    const brandId = randomUUID();
+    expect(scoutRunPayloadSchema.parse({ brandId })).toEqual({ brandId });
+    expect(scoutRunPayloadSchema.parse({ brandId, focus: "  " }).focus).toBeUndefined();
+    expect(scoutRunPayloadSchema.parse({ brandId, focus: " sleep " }).focus).toBe("sleep");
+    expect(scoutRunPayloadSchema.safeParse({ brandId, focus: "x".repeat(FOCUS_MAX + 1) }).success).toBe(false);
   });
 });

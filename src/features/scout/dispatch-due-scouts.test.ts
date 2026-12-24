@@ -28,9 +28,21 @@ const active = (brandId: string, cron: string, runHour: number | null, timezone 
   dedupe: "basic",
 });
 
-const fakeDb = (schedules: ActiveSchedule[], jobs: Record<string, LatestScoutJob> = {}): DispatchDb => ({
+type FailCall = { jobId: string; staleBefore: string };
+
+// `failStuckJob` records its calls; `failResult` decides what it returns (or throws) per job id.
+const fakeDb = (
+  schedules: ActiveSchedule[],
+  jobs: Record<string, LatestScoutJob> = {},
+  failCalls: FailCall[] = [],
+  failResult: (jobId: string) => boolean = () => true,
+): DispatchDb => ({
   listActiveSchedules: async () => schedules,
   getLatestScoutJob: async (_client, brandId) => jobs[brandId] ?? null,
+  failStuckJob: async (_client, jobId, staleBefore) => {
+    failCalls.push({ jobId, staleBefore });
+    return failResult(jobId);
+  },
 });
 
 const recorder = () => {
@@ -67,6 +79,8 @@ describe("dispatchDueScouts (fake DB)", () => {
       { payload: { brandId: dueKyiv, jobId: scoutJobIdForHour(dueKyiv, HOUR) }, idempotencyKey: `${dueKyiv}:${HOUR}` },
     ]);
     expect(calls.flat().some((item) => item.payload.brandId === notDue)).toBe(false);
+    // Scheduled runs never carry a focus (006): that's for Search now only.
+    expect(calls.flat().every((item) => !("focus" in item.payload))).toBe(true);
   });
 
   it("a second dispatch in the same hour produces the same job ids and keys", async () => {
@@ -100,13 +114,42 @@ describe("dispatchDueScouts (fake DB)", () => {
     expect(calls).toEqual([]);
   });
 
-  it("starts a new run past a stuck job and reports it; finished jobs don't block", async () => {
+  it("marks a stuck job failed before starting a new run and reports it; finished jobs don't block", async () => {
     const { calls, trigger } = recorder();
+    const failCalls: FailCall[] = [];
     const stuck = job(randomUUID(), "queued", STUCK_JOB_AFTER_MS / 60_000 + 1);
     const jobs = { [dueUtc]: stuck, [dueKyiv]: job(randomUUID(), "failed", 1) };
-    const result = await dispatchDueScouts({ now: NOW, client: placeholderClient, trigger, db: fakeDb(schedules, jobs) });
+    const result = await dispatchDueScouts({
+      now: NOW,
+      client: placeholderClient,
+      trigger,
+      db: fakeDb(schedules, jobs, failCalls),
+    });
+    expect(failCalls).toEqual([{ jobId: stuck.id, staleBefore: new Date(NOW.getTime() - STUCK_JOB_AFTER_MS).toISOString() }]);
     expect(result.stuckJobIds).toEqual([stuck.id]);
     expect(calls[0]?.map((item) => item.payload.brandId)).toEqual([dueUtc, dueKyiv]);
+  });
+
+  it("skips a brand whose stuck job moved on meanwhile or couldn't be marked failed", async () => {
+    const { calls, trigger } = recorder();
+    const movedOn = job(randomUUID(), "running", 20);
+    const broken = job(randomUUID(), "queued", 30);
+    const jobs = { [dueUtc]: movedOn, [dueKyiv]: broken };
+    const result = await dispatchDueScouts({
+      now: NOW,
+      client: placeholderClient,
+      trigger,
+      db: fakeDb(schedules, jobs, [], (jobId) => {
+        if (jobId === broken.id) throw new Error("db down");
+        return false;
+      }),
+    });
+    expect(result.skipped).toEqual([
+      { brandId: dueUtc, reason: "run_in_progress" },
+      { brandId: dueKyiv, reason: "stuck_job_not_cleared" },
+    ]);
+    expect(result.stuckJobIds).toEqual([]);
+    expect(calls).toEqual([]);
   });
 
   it("reports an invalid time zone and doesn't trigger when nothing is due", async () => {
@@ -173,12 +216,33 @@ describe.skipIf(!reachable)("dispatchDueScouts on the local DB", () => {
     expect(mine(again.calls)).toEqual([]);
     expect(repeat.skipped).toContainEqual({ brandId: calmisu, reason: "already_started" });
 
-    // A newer run (e.g. Search now) still running: skipped as in progress.
+    // A newer run (e.g. Search now) still running: skipped as in progress. One active scout job per
+    // brand (006), so this hour's job finishes first.
+    await setJobStatus(service, jobId, "succeeded");
     const manual = await createJob(service, { ownerId: seeded.userId, brandId: calmisu, kind: "scout", estCoins: 5 });
     await setJobStatus(service, manual.id, "running");
     const third = recorder();
     const busy = await dispatchDueScouts({ now, client: service, trigger: third.trigger });
     expect(mine(third.calls)).toEqual([]);
     expect(busy.skipped).toContainEqual({ brandId: calmisu, reason: "run_in_progress" });
+
+    // A stuck run (queued, unchanged for 20 minutes): marked failed ("stuck"), then a new run starts.
+    await setJobStatus(service, manual.id, "succeeded");
+    const staleAt = new Date(now.getTime() - 20 * 60_000).toISOString();
+    const stuck = await service
+      .from("jobs")
+      .insert({ owner_id: seeded.userId, brand_id: calmisu, kind: "scout", status: "queued", updated_at: staleAt })
+      .select("id")
+      .single();
+    if (stuck.error) throw new Error(stuck.error.message);
+    const fourth = recorder();
+    const replaced = await dispatchDueScouts({ now, client: service, trigger: fourth.trigger });
+    expect(replaced.stuckJobIds).toContain(stuck.data.id);
+    expect(mine(fourth.calls).map((item) => item.payload.brandId)).toEqual([calmisu]);
+    const row = await service.from("jobs").select("status, error").eq("id", stuck.data.id).single();
+    expect(row.data).toEqual({ status: "failed", error: "stuck" });
+    // The brand has no active scout job left, so scout-run can create its job.
+    const next = await createJob(service, { ownerId: seeded.userId, brandId: calmisu, kind: "scout", estCoins: 5 });
+    await setJobStatus(service, next.id, "succeeded");
   }, 60_000);
 });

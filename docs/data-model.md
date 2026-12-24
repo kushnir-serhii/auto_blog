@@ -123,6 +123,10 @@ Spec 004 slice 1 (`20261223100000_topic_scout.sql`):
 - `scout_schedules` + `run_hour smallint` (0–23, null = hour from `cron`), `timezone text not null default 'UTC'` (IANA, not blank), `dedupe text not null default 'voyage'` in (basic, voyage, supabase_gte);
 - `jobs.result jsonb`: scout run stats (`scoutRunStatsSchema` in `src/features/scout/run-stats.ts`).
 
+Spec 006 slice 1 (`20261223120000_one_scout_run_per_brand.sql`):
+- partial unique index `jobs_one_active_scout_per_brand` on `jobs (brand_id) where kind = 'scout' and status in ('queued', 'running')`: at most one active scout run per brand. A second insert fails with `23505` (`isActiveScoutConflict()` in `src/lib/db/jobs.ts`; Search now shows "A search is already running for this brand."). Before creating a run, Search now and the hourly dispatcher mark a queued / running job unchanged for ≥ 15 min as `failed` with error `stuck` (`failStuckScoutJob()`, only while it is still active and stale). The migration first fails older duplicate active scout jobs (`stuck: superseded by a newer run`) so the index can be built;
+- trigger `topics_guard_used_status` (before insert / update of `status` on `topics`): the `authenticated` role may not insert a `used` topic or move a topic into or out of `used` (`42501`, message `topic_status_used`); owners triage `new ↔ saved ↔ skipped` through `topics_update_own`, `used` is set by writers (service role, 007+). EXECUTE on the function is revoked from users; the trigger still fires for them (tests in `src/lib/db/topics-inbox.test.ts`).
+
 Schedule run times (spec 004 slice 5, `src/features/scout/schedule-time.ts`):
 - a running schedule = cadence (`daily_0700` = daily, `every_12h`, `every_6h`; the `daily_0700` key is kept for compatibility, its hour comes from `run_hour`) + `run_hour` + `timezone`; 12 h / 6 h start at the run hour (12 h at 09 → 09:00 and 21:00);
 - `cron` is written as `scheduleCron()` in the **local hours of `timezone`, not UTC** (e.g. `0 9,21 * * *`) and is documentation only; the hourly dispatcher never parses it as a cron, it reads the cadence from it and the hours from `run_hour`;
